@@ -208,6 +208,8 @@ export async function film(root, o) {
   at(21.2, () => { wipe('teal', [60, 200]); words.say(['Give it', 'some room.']); close(220, 0.4); come(slide, true); fly([[-50, 560], [60, 660], [-30, 270], [X + 15, 214]], 0.95, { land: 0, done: () => { ship.hold = 'slide'; } }); eyes(-3, 0); });
   at(22.3, () => { const n = { v: 0 }; gsap.to(n, { v: 6, duration: 1.5, ease: 'power2.inOut', onUpdate: () => { pull(n.v); show({ room: n.v }, undefined, { now: true }); } }); eyes(-1, 2, 1.2); });
   at(24.1, () => { words.say(['There it is.']); hop(undefined, 30); eyes(-3, 3); });
+  // nothing is covered any more, so the marks go, and the address is all there is to look at
+  at(24.4, () => gsap.to(stageEl.querySelector('.marks'), { opacity: 0, duration: 0.55, ease: 'sine.inOut', onComplete: () => show({ marks: false }, undefined, { now: true }) }));
 
   at(26.0, () => { come(slide, false); gsap.delayedCall(0.4, () => close(-60)); fly([[ship.x, ship.y], [250, 60], [420, 160], [440, 20]], 0.75, { ease: 'power2.in' }); wipe('purple', mid()); words.say(['This one,', 'or that one?']); show({ which: 'both', on: 'iphone', screen: 'home', marks: false, room: 0 }, { x: 28, y: 282, w: 304, h: 338 }); hop(top(one), 30); eyes(3, 3); gsap.delayedCall(0.3, () => { come(ab, true); choose('both'); }); });
   at(26.9, () => eyes(-1, 3));
