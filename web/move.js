@@ -51,7 +51,7 @@ export class Spring {
   /** What it stands on has moved, it hasn't: the same place in other numbers. */
   shift(by) {
     this.read();
-    for (const k in by) { this.at[k] += by[k]; if (this.from) this.from[k] += by[k]; if (this.to && this.to !== this.at) this.to[k] += by[k]; }
+    for (const k in by) { if (!(k in this.at)) continue; this.at[k] += by[k]; if (this.from) this.from[k] += by[k]; if (this.to && this.to !== this.at) this.to[k] += by[k]; }
   }
 
   read() {
