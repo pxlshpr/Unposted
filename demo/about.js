@@ -11,7 +11,7 @@ import { Stage } from '../web/stage.js';
 import { ahead } from '../web/view.js';
 
 const $ = (id) => document.getElementById(id), root = document.documentElement, clamp = (x) => Math.min(1, Math.max(0, x));
-const L = await (await fetch('demo/list.json')).json(), src = (f) => `demo/${f.src}`;
+const L = JSON.parse(document.getElementById('list').textContent), src = (f) => `demo/${f.src}`;
 L.designs.push({ id: 'yours', name: 'Yours', post: { w: 1080, h: 1350, files: [{ src: 'yours.webp', film: false }] } });
 const find = (id) => L.designs.find((d) => d.id === id), itemOf = (d, kind) => d[kind] ?? d.story ?? d.post ?? d.reel;
 

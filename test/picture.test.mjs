@@ -1,6 +1,7 @@
 // Pictures from the command line, and the page as plain files. The pictures are made by a browser that is there already; where there is none, those are left out.
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -63,7 +64,7 @@ test('the page as plain files: all of it, nothing of the folder’s own names, a
   const out = join(top, 'out'), w = await write({ where: [posts], out }), [page] = readdirSync(out).filter((f) => f.startsWith('page-'));
   assert.deepEqual(readdirSync(out).sort(), ['index.html', page]);
   assert.equal(w.designs, 4);
-  const l = JSON.parse(readFileSync(join(out, page, 'list.json'), 'utf8')), files = l.designs.flatMap((d) => ['post', 'story', 'reel'].flatMap((k) => d[k]?.files ?? [])).map((f) => f.src);
+  const inPage = () => JSON.parse(/<script type="application\/json" id="list">(.*?)<\/script>/.exec(readFileSync(join(out, 'index.html'), 'utf8'))[1]), l = inPage(), files = l.designs.flatMap((d) => ['post', 'story', 'reel'].flatMap((k) => d[k]?.files ?? [])).map((f) => f.src);
   assert.deepEqual(files.map((f) => f.replace(/\.(webp|png)$/, '')), ['tide-post', 'tide-story', 'seven-post', 'seven-story', 'three-post-1', 'three-post-2', 'three-post-3', 'waves-story.mp4', 'waves-story.mp4']);
   for (const f of [...files.map((f) => `files/${f}`), 'app.js', 'gsap.js', 'ship.svg', 'fonts/handjet.woff2']) assert.ok(existsSync(join(out, page, f)), f);
   for (const f of ['own.js', 'folder.js', 'picture.js', 'index.html']) assert.ok(!existsSync(join(out, page, f)), f);
@@ -72,16 +73,20 @@ test('the page as plain files: all of it, nothing of the folder’s own names, a
   const html = readFileSync(join(out, 'index.html'), 'utf8');
   assert.match(html, /name="robots" content="noindex"/);
   assert.match(html, new RegExp(`<base href="${page}/">`));
-  assert.ok(![html, JSON.stringify(l)].some((s) => s.includes(top)), 'it says nothing of where the folder is');
+  assert.ok(!html.includes(top), 'it says nothing of where the folder is');
+  assert.ok(html.includes(`<link rel="preload" as="image" href="files/${l.designs[0].post.files[0].src}"`), 'the picture it begins with is asked for by the page itself');
+  const mark = createHash('sha256');
+  for (const f of readdirSync(join(out, page), { recursive: true }).filter((f) => statSync(join(out, page, f)).isFile()).sort()) mark.update(f).update(readFileSync(join(out, page, f)));
+  assert.equal(page, `page-${mark.digest('hex').slice(0, 8)}`, 'its name is made of everything in it, so that a browser may keep it for good');
 
-  writeFileSync(join(posts, 'unposted.json'), JSON.stringify({ ...JSON.parse(readFileSync(join(BAKERY, 'unposted.json'))), title: 'Two "of" them <b>', hello: 'Tap these', checks: false, designs: [{ id: 'tide', post: 'tide-post.png' }, { id: 'seven', post: 'seven-post.png' }], pairs: [] }));
+  writeFileSync(join(posts, 'unposted.json'), JSON.stringify({ ...JSON.parse(readFileSync(join(BAKERY, 'unposted.json'))), title: 'Two "of" them <b>', caption: '</script><script>alert(1)</script>', hello: 'Tap these', checks: false, designs: [{ id: 'tide', post: 'tide-post.png' }, { id: 'seven', post: 'seven-post.png' }], pairs: [] }));
   writeFileSync(join(out, 'CNAME'), 'example.com');
   await write({ where: [posts], out });
   const now = readdirSync(out).sort();
   assert.deepEqual([now.length, now.includes('CNAME'), now.includes(page)], [3, true, false]);
   assert.match(readFileSync(join(out, 'index.html'), 'utf8'), /<title>Two &quot;of&quot; them &lt;b&gt;<\/title>/);
-  const again = JSON.parse(readFileSync(join(out, now.find((f) => f.startsWith('page-')), 'list.json'), 'utf8'));
-  assert.deepEqual([again.hello, again.checks, again.designs.length], ['Tap these', false, 2]);
+  const again = inPage();
+  assert.deepEqual([again.hello, again.checks, again.designs.map((d) => d.caption)], ['Tap these', false, Array(2).fill('</script><script>alert(1)</script>')]);
   assert.deepEqual(readdirSync(join(out, now.find((f) => f.startsWith('page-')), 'files')).map((f) => f.split('.')[0]), ['seven-post', 'seven-story', 'tide-post', 'tide-story'], 'what was taken out is gone from the page');
 
   mkdirSync(join(top, 'theirs'));

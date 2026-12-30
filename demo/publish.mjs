@@ -18,6 +18,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 import { read } from '../lib/read.mjs';
+import { begins, within } from '../lib/write.mjs';
 import { crew } from '../web/art.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), web = join(here, '../web'), hidden = process.argv.includes('--hidden'), [site, address] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -46,31 +47,6 @@ const styles = (files, name) => {
 for (const f of ['about.js', 'about.css']) writeFileSync(join(parts, f), text(join(here, f)).replaceAll('../web/', './'));
 const js = script('app.js', 'tool'), aboutJs = script('about.js', 'about'), aboutCss = styles(['look.css', 'instagram.css', 'devices.css', 'about.css'], 'about'), css = styles(['look.css', 'app.css', 'instagram.css', 'devices.css'], 'tool');
 
-/* ---- The two pages ---- */
-const pack_ = JSON.parse(text(join(here, '../package.json'))), github = `https://github.com/${/github\.com\/([\w-]+\/[\w-]+)/.exec(JSON.stringify(pack_.repository))[1]}`, filmed = existsSync(join(here, 'film'));
-const SAY = { title: 'Unposted: see it before you post it', words: 'Your picture or film in Instagram’s own screens, on every device, one against the other. It stays in your browser.' };
-const ABOUT = { title: 'What Unposted does', words: 'See your picture or film in Instagram’s own screens before you post it: on every device, one design against another, with what gets covered.' };
-const head = (path, say) => `<base href="/${folder}/">${hidden ? '' : `<link rel="canonical" href="${address}${path}">`}<meta name="description" content="${say.words}"><meta property="og:type" content="website"><meta property="og:url" content="${address}${path}"><meta property="og:title" content="${say.title}"><meta property="og:description" content="${say.words}">${existsSync(join(here, 'card.jpg')) ? `<meta property="og:image" content="${address}/card.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">` : ''}`;
-let html = text(join(web, 'index.html'));
-html = swap(html, '<html lang="en">', '<html lang="en" data-posts="own">');
-html = swap(html, '<title>Unposted</title>', `<title>${SAY.title}</title>\n${head('', SAY)}`);
-if (!hidden) html = swap(html, '<meta name="robots" content="noindex">\n', '');
-html = swap(html, '<link rel="stylesheet" href="look.css">\n<link rel="stylesheet" href="app.css">\n<link rel="stylesheet" href="instagram.css">\n<link rel="stylesheet" href="devices.css">', `<link rel="stylesheet" href="${css}">`);
-html = swap(html, '<span class="brand" id="brand"></span>', '<a class="brand" id="brand" href="about" aria-label="What Unposted does"></a>');
-html = swap(html, 'src="app.js"', `src="${js}"`);
-put('index.html', html);
-let about = text(join(here, 'about.html')).replaceAll('CREW', crew('#38BDF8')).replaceAll('ADDRESS', address);
-about = hidden ? about.replaceAll(/href="GITHUB[^"]*"/g, 'href="#start" title="Leads to GitHub once it is public"') : about.replaceAll('GITHUB', github);
-if (filmed) about = about.replaceAll(/<!--\/?FILM-->\n?/g, ''); else about = swap(about.replace(/<!--FILM-->[^]*<!--\/FILM-->\n*/, ''), '<a class="go second tint" href="#film">Watch the film</a>', '<a class="go second tint" href="#start">In your project</a>');
-about = swap(about, '<title>Unposted</title>', `<title>${ABOUT.title}</title>\n${head('/about', ABOUT)}`);
-if (!hidden) about = swap(about, '<meta name="robots" content="noindex">\n', '');
-put('about.html', swap(swap(about, 'href="about.css"', `href="${aboutCss}"`), 'src="about.js"', `src="${aboutJs}"`));
-for (const f of ['phone.webp', 'yours.webp']) put(f === 'yours.webp' ? 'demo/yours.webp' : f, readFileSync(join(here, f)));
-for (const d of [web, here]) for (const f of readdirSync(join(d, 'fonts'))) put(`fonts/${f}`, readFileSync(join(d, 'fonts', f)));
-for (const f of ['icon.svg', 'ship.svg']) put(f, readFileSync(join(web, f)));
-if (existsSync(join(here, 'card.jpg'))) put('card.jpg', readFileSync(join(here, 'card.jpg')));
-if (filmed) cpSync(join(here, 'film'), join(out, 'film'), { recursive: true });
-
 /* ---- The bakery: its pictures in a lighter format where there is a tool for it ---- */
 const bakery = join(here, '../examples/bakery'), { root: _, ...list } = await read([bakery]);
 const lighter = (f) => {
@@ -82,7 +58,34 @@ const lighter = (f) => {
 };
 const done = new Map();
 for (const d of list.designs) for (const k of ['post', 'story', 'reel']) for (const f of d[k]?.files ?? []) { if (!done.has(f.src)) done.set(f.src, lighter(f.src)); f.src = done.get(f.src) ?? f.src; }
-put('demo/list.json', JSON.stringify(list));
+
+/* ---- The two pages ---- */
+const pack_ = JSON.parse(text(join(here, '../package.json'))), github = `https://github.com/${/github\.com\/([\w-]+\/[\w-]+)/.exec(JSON.stringify(pack_.repository))[1]}`, filmed = existsSync(join(here, 'film'));
+const SAY = { title: 'Unposted: see it before you post it', words: 'Your picture or film in Instagram’s own screens, on every device, one against the other. It stays in your browser.' };
+const ABOUT = { title: 'What Unposted does', words: 'See your picture or film in Instagram’s own screens before you post it: on every device, one design against another, with what gets covered.' };
+const head = (path, say) => `<base href="/${folder}/">${hidden ? '' : `<link rel="canonical" href="${address}${path}">`}<meta name="description" content="${say.words}"><meta property="og:type" content="website"><meta property="og:url" content="${address}${path}"><meta property="og:title" content="${say.title}"><meta property="og:description" content="${say.words}">${existsSync(join(here, 'card.jpg')) ? `<meta property="og:image" content="${address}/card.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">` : ''}`;
+let html = text(join(web, 'index.html'));
+html = swap(html, '<html lang="en">', '<html lang="en" data-posts="own">');
+html = swap(html, '<title>Unposted</title>', `<title>${SAY.title}</title>\n${head('', SAY)}`);
+if (!hidden) html = swap(html, '<meta name="robots" content="noindex">\n', '');
+html = swap(html, '<link rel="stylesheet" href="look.css">\n<link rel="stylesheet" href="app.css">\n<link rel="stylesheet" href="instagram.css">\n<link rel="stylesheet" href="devices.css">', `<link rel="stylesheet" href="${css}">\n<link rel="preload" as="image" href="demo/${begins(list)}" fetchpriority="high">`);
+html = swap(html, '<span class="brand" id="brand"></span>', '<a class="brand" id="brand" href="about" aria-label="What Unposted does"></a>');
+html = swap(html, 'src="app.js"', `src="${js}"`);
+html = swap(html, '<script src="gsap.js"></script>', `${within(list)}<script src="gsap.js"></script>`);
+put('index.html', html);
+let about = text(join(here, 'about.html')).replaceAll('CREW', crew('#38BDF8')).replaceAll('ADDRESS', address);
+about = hidden ? about.replaceAll(/href="GITHUB[^"]*"/g, 'href="#start" title="Leads to GitHub once it is public"') : about.replaceAll('GITHUB', github);
+if (filmed) about = about.replaceAll(/<!--\/?FILM-->\n?/g, ''); else about = swap(about.replace(/<!--FILM-->[^]*<!--\/FILM-->\n*/, ''), '<a class="go second tint" href="#film">Watch the film</a>', '<a class="go second tint" href="#start">In your project</a>');
+about = swap(about, '<title>Unposted</title>', `<title>${ABOUT.title}</title>\n${head('/about', ABOUT)}`);
+if (!hidden) about = swap(about, '<meta name="robots" content="noindex">\n', '');
+about = swap(about, '<script src="gsap.js" defer></script>', `${within(list)}<script src="gsap.js" defer></script>`);
+put('about.html', swap(swap(about, 'href="about.css"', `href="${aboutCss}"`), 'src="about.js"', `src="${aboutJs}"`));
+for (const f of ['phone.webp', 'yours.webp']) put(f === 'yours.webp' ? 'demo/yours.webp' : f, readFileSync(join(here, f)));
+for (const d of [web, here]) for (const f of readdirSync(join(d, 'fonts'))) put(`fonts/${f}`, readFileSync(join(d, 'fonts', f)));
+for (const f of ['icon.svg', 'ship.svg']) put(f, readFileSync(join(web, f)));
+put('llms.txt', readFileSync(join(here, '../llms.txt')));                                // the page sends assistants there
+if (existsSync(join(here, 'card.jpg'))) put('card.jpg', readFileSync(join(here, 'card.jpg')));
+if (filmed) cpSync(join(here, 'film'), join(out, 'film'), { recursive: true });
 
 /* ---- Nothing private in it? Every byte is looked through; the page's own address and the author's may be there ---- */
 const extra = join(homedir(), '.config/unposted/private-words.txt');

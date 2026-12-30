@@ -1,0 +1,19 @@
+name: Instagram looks different now
+description: A button, a bar or a size isn't where it is in Unposted
+labels: [screens]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What has moved, and where to?
+      description: In points if you can measure it, in words if you can't. Please don't upload a screenshot of Instagram; a link to a public one is fine.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where have you seen it?
+      description: The device, and the version of Instagram (in the App Store or Google Play)
+      placeholder: iPhone 17 Pro, Instagram 461
+    validations:
+      required: true

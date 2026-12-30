@@ -1,0 +1,28 @@
+name: Something is wrong
+description: It doesn't start, looks off, or does something it shouldn't
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: view
+    attributes:
+      label: The view
+      description: What stands behind the # in the page's address says which device, screen and settings it was.
+      placeholder: "#a=tide&s=story&on=duo"
+  - type: input
+    id: where
+    attributes:
+      label: Which phone or computer, and which browser?
+      placeholder: iPhone 17, iOS 27.1, Safari
+    validations:
+      required: true
+  - type: textarea
+    id: said
+    attributes:
+      label: Does the command, or the browser's console, say anything?
+      render: text

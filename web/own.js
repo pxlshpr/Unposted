@@ -50,7 +50,7 @@ export const keep = () => {};
 
 export async function list() {
   await ready;
-  if (!files.length) return { ...(await (await fetch('demo/list.json')).json()), demo: true };
+  if (!files.length) return { ...JSON.parse(document.getElementById('list').textContent), demo: true };       // the demo's list stands in the page itself (demo/publish.mjs)
   const all = sort(files.map((f) => ({ path: f.path, src: url(f.id, f.blob), film: f.film, w: f.w, h: f.h, v: f.id })), 'Yours');
   const when = (d) => Math.min(...['post', 'story', 'reel'].flatMap((k) => d[k]?.files.map((x) => files.find((f) => f.id === x.v).at) ?? []));
   const { picture, ...a } = said.account;

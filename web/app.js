@@ -48,7 +48,7 @@ async function load() {
     first = false;
     if (!location.hash && L.start) S = parse(L.start);
     const kept = JSON.parse(localStorage.getItem(`unposted:${L.title}`) ?? 'null');
-    if (!S.picks.length && kept?.picks) S.picks = kept.picks;
+    if (!S.picks.length) S.picks = kept?.picks ?? L.picks ?? [];
     if (!has('post') && S.screen === 'home') S.screen = has('reel') ? 'reel' : 'story';
   }
   if (!find(S.a)) S.a = L.designs[0]?.id ?? '';
