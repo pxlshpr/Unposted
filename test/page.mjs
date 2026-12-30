@@ -324,7 +324,9 @@ const CHECKS = {
     if (engine !== 'chromium') return;
     await p.evaluate(() => { unposted.set({ a: 'tide' }); return rest(); });
     const chrome = await p.context().newCDPSession(p), does = (what, more) => chrome.send(`Input.synthesize${what}Gesture`, { x, y, gestureSourceType: 'touch', ...more }).then(now);
-    const was = await now(), fed = await does('Scroll', { yDistance: -120, speed: 900, preventFling: true });
+    const was = await now();
+    let fed = was;
+    for (let i = 0; i < 8 && fed.feed < was.feed + 60; i++) { await p.bringToFront(); fed = await does('Scroll', { yDistance: -120, speed: 900, preventFling: true }); }       // Chrome's own scrolling waits for its next picture, and with other pages beside it that can be long
     assert.ok(fed.feed > was.feed + 60 && !fed.close, `the feed scrolls: ${was.feed} and ${fed.feed}`);
     const two = await does('Tap', { tapCount: 2, duration: 40 }), to = await does('Scroll', { xDistance: 50, yDistance: 60, speed: 900, preventFling: true });
     assert.deepEqual([two.z, two.page, to.z, to.page, to.feed], [2.4, 1, 2.4, 1, fed.feed]);
@@ -334,15 +336,28 @@ const CHECKS = {
     assert.equal((await does('Scroll', { xDistance: -170, speed: 900, preventFling: true })).a, 'seven', 'pushed aside, the next one');
   },
 
+  // A phone's browser makes its page as wide as what is in it, seen or not; then what is fixed to the screen's edge would stand beyond it.
+  async 'closer, and the page stays as large as the phone'({ open, engine }) {
+    if (engine !== 'chromium') return;
+    const m = await open(`${TOOL}#a=tide`, { viewport: { width: 402, height: 700 }, hasTouch: true, isMobile: true });
+    for (const how of [{}, { b: 'seven', side: 'both' }, { on: 'desktop' }, { on: 'duo-open' }]) {
+      await m.evaluate(async (how) => { unposted.set(how); await rest(); }, how);
+      for (let i = 0; i < 2; i++) await m.touchscreen.tap(201, 300);
+      await m.evaluate(() => rest());
+      assert.deepEqual(await m.evaluate(() => [unposted.pair.close, innerWidth, innerHeight, document.documentElement.scrollWidth, document.documentElement.scrollHeight]), [true, 402, 700, 402, 700], JSON.stringify(how));
+      await m.tap('#far');
+      await m.evaluate(() => rest());
+    }
+  },
+
   async 'closer is told about once, after the first change, and never again to who has found out'({ open }) {
     const p = await open(`${TOOL}#a=tide`, PHONE), up = () => p.evaluate(() => { const t = document.getElementById('toast'); return t.classList.contains('up') ? t.textContent : ''; });
     if (!(await p.evaluate(() => matchMedia('(pointer: coarse)').matches))) return;        // no finger here
     await p.tap('#strip [data-id="seven"]');
     await p.waitForFunction(() => /^Double-tap/.test(document.querySelector('#toast.up')?.textContent));
-    await p.reload();
-    await ready(p);
     for (let i = 0; i < 2; i++) await p.touchscreen.tap(200, 300);
     await p.evaluate(() => rest());
+    assert.equal(await up(), '', 'it goes as soon as it is done');
     await p.reload();
     await ready(p);
     await p.tap('#strip [data-id="tide"]');

@@ -1,7 +1,8 @@
 /* The tool's page: where its parts stand. How its letters, colours and controls look is said in look.css. */
 
 html, body { margin: 0; height: 100%; background: var(--ground); }
-body { color: var(--ink); font: 400 15px/20px 'Space Grotesk', system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden; display: flex; flex-direction: column; height: 100dvh; padding-top: var(--top); -webkit-user-select: none; user-select: none; }
+html { overflow: hidden; }                                                              /* so that the body cuts off what is larger than it: a phone's browser makes its page as wide as whatever is in there, seen or not */
+body { color: var(--ink); font: 400 15px/20px 'Space Grotesk', system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden; overflow: clip; display: flex; flex-direction: column; height: 100dvh; padding-top: var(--top); -webkit-user-select: none; user-select: none; }
 
 .names b, .panel h2, .panel > header b, .made header b, .empty b, .thumb .label, .thumb .tag, .brand b { font-family: Handjet, sans-serif; font-weight: 620; font-variation-settings: 'ELSH' 2; letter-spacing: -.005em; }
 

@@ -373,10 +373,11 @@ function set(patch, again = true, how = {}) {
 }
 /** Said once, after somebody has changed what stands there and its words are too small to be read; and not to who has found out. */
 let knows = !!localStorage.getItem('unposted:closer'), told = knows;
+const CLOSER = 'Double-tap to look closer';
 function closely() {
   if (told || pair.k > 0.66 || !matchMedia('(pointer: coarse)').matches || $('panel').classList.contains('up')) return;
   told = true;
-  const now = () => { if ($('toast').classList.contains('up')) setTimeout(now, 600); else if (!pair.close) say('Double-tap to look closer'); };
+  const now = () => { if ($('toast').classList.contains('up')) setTimeout(now, 600); else if (!pair.close) say(CLOSER); };
   setTimeout(now, 800);
 }
 function choose(id, how) {
@@ -569,7 +570,11 @@ pair.seen = () => {
   const { close, views } = pair, p = views.filter((v) => !v.root.hidden && v.pane).map((v) => v.pane).sort((a, b) => a.y - b.y || a.x - b.x).at(-1);
   stage.classList.toggle('near', close);
   $('far').hidden = !close || full;
-  if (close && !knows) { told = knows = true; localStorage.setItem('unposted:closer', 1); }
+  if (close && !knows) {
+    told = knows = true;
+    localStorage.setItem('unposted:closer', 1);
+    if ($('toast').textContent === CLOSER) $('toast').classList.remove('up');            // done: nothing more to say
+  }
   if (p) $('far').style.translate = `${p.x + p.w - 52}px ${p.y + p.h - 52}px`;
 };
 
