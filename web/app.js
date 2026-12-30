@@ -11,7 +11,7 @@ import { Stage } from './stage.js';
 import { format, parse } from './state.js';
 import { ahead, covered, still } from './view.js';
 
-const $ = (id) => document.getElementById(id), root = document.documentElement;
+const $ = (id) => document.getElementById(id), root = document.documentElement, TITLE = document.title;
 const P = await ({ own: () => import('./own.js'), written: () => import('./written.js') }[root.dataset.posts] ?? (() => import('./folder.js')))(), { src } = P;      // where the posts come from
 for (const [id, name] of [['compare', 'compare'], ['open', 'settings'], ['shut', 'close'], ['full', 'full'], ['star', 'star'], ['back', 'close'], ['put', 'close']]) $(id).innerHTML = icon(name);
 $('brand').innerHTML = `${crew('#38BDF8')}<b>Unposted</b>`;
@@ -61,7 +61,7 @@ async function load() {
   }
   known(begins);
   S.picks = S.picks.filter(find);
-  document.title = `${L.title} · Unposted`;
+  document.title = L.demo ? TITLE : `${L.title} · Unposted`;
   finds.clear();
   draw();
   panel();
@@ -590,10 +590,12 @@ if (P.own) {
   });
   addEventListener('paste', (e) => { if (e.clipboardData?.files.length) take([...e.clipboardData.files]); });
 }
-addEventListener('pointerdown', (e) => { if (!e.target.closest('#says')) hush(); }, true);
+let tabbed = false;                                                                    // somebody goes from button to button with the keys: then Space is for the button
+addEventListener('pointerdown', (e) => { tabbed = false; if (!e.target.closest('#says')) hush(); }, true);
 
 addEventListener('keydown', (e) => {
-  if (e.target.matches('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+  tabbed ||= e.key === 'Tab';
+  if (e.target.matches('input, textarea') || e.metaKey || e.ctrlKey || e.altKey || (e.key === ' ' && tabbed && e.target.closest('button, a'))) return;
   const k = e.key.toLowerCase(), screens = SCREENS.filter((s) => can(s.shows));
   if (k === 'arrowright' || k === 'arrowdown') step(1);
   else if (k === 'arrowleft' || k === 'arrowup') step(-1);

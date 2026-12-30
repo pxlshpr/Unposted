@@ -175,6 +175,26 @@ const CHECKS = {
     assert.deepEqual([(await state(p)).b, (await p.evaluate(() => lies())).length], ['', 1]);
   },
 
+  async 'the keys do what the reference says'({ open }) {
+    const p = await open(TOOL, WIDE), after = async (...keys) => { for (const k of keys) await p.keyboard.press(k); return state(p); }, is = async (keys, want) => { const s = await after(...keys); assert.deepEqual(Object.fromEntries(Object.keys(want).map((k) => [k, s[k]])), want, keys.join(' ')); };
+    await is(['ArrowRight'], { a: 'seven' });
+    await is(['ArrowRight', 'ArrowLeft', 'ArrowLeft'], { a: 'tide' });
+    await is(['c'], { a: 'tide', b: 'seven', side: 'both' });
+    await is(['Space'], { side: 'a' });
+    await is(['Space'], { side: 'b' });
+    await is(['b'], { side: 'both' });
+    await is(['c'], { b: '' });
+    for (const [k, screen] of [['2', 'post'], ['3', 'story'], ['4', 'grid'], ['5', 'reel'], ['1', 'home']]) await is([k], { screen });
+    await is(['f', 'i', 'd', 'm', 's'], { frame: false, chrome: false, dark: true, marks: true, picks: ['tide'] });
+    await is(['f', 'i', 'd', 'm', 's'], { frame: true, chrome: true, dark: false, marks: false, picks: [] });
+    // from button to button with the keys, Space is for the button that has been reached
+    await after('c');
+    const side = (await state(p)).side;
+    for (let i = 0; i < 12 && (await p.evaluate(() => document.activeElement.id)) !== 'star'; i++) await p.keyboard.press('Tab');
+    if ((await p.evaluate(() => document.activeElement.id)) !== 'star') await p.focus('#star');       // Safari leaves buttons out unless it is told not to
+    await is(['Space'], { side, picks: ['tide'] });
+  },
+
   async 'pushed aside, the next one comes; pushed a little, it stays'({ open }) {
     const p = await open(TOOL, PHONE), push = (by, ms = 200) => p.evaluate(async ([by, ms]) => {
       const at = (type, x) => (type === 'pointerdown' ? document.elementFromPoint(200, 300) : document.getElementById('stage')).dispatchEvent(new PointerEvent(type, { pointerId: 5, isPrimary: true, bubbles: true, cancelable: true, clientX: x, clientY: 300, button: type === 'pointermove' ? -1 : 0, pointerType: 'touch' }));
@@ -324,7 +344,7 @@ const CHECKS = {
 
   async 'a visitor’s own pictures: in, named, kept, one to swipe, out again; and nothing is sent'({ open }) {
     const p = await open(SITE, { ...PHONE, acceptDownloads: true }), asked = [], said = () => p.evaluate(() => unposted.list.designs.map((d) => [d.name, ...['post', 'story', 'reel'].filter((k) => d[k]).map((k) => `${k} ${d[k].files.length}`)]));
-    assert.equal(await p.evaluate(() => unposted.list.demo), true);
+    assert.deepEqual(await p.evaluate(() => [unposted.list.demo, document.title]), [true, 'Unposted: see it before you post it']);
     const files = ['tide-post.png', 'seven-post.png', 'tide-story.png'].map((f, i) => ({ name: ['menu-post.png', 'IMG_2041.PNG', 'menu-story.png'][i], mimeType: 'image/png', buffer: readFileSync(join(BAKERY, f)) }));
     p.on('request', (q) => { if (!/^(blob|data):|\/icon\.svg$/.test(q.url())) asked.push(`${q.method()} ${q.url()}`); });
     const [choose] = await Promise.all([p.waitForEvent('filechooser'), p.tap('.thumb.mine')]);
