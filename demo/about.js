@@ -15,7 +15,8 @@ const L = await (await fetch('demo/list.json')).json(), src = (f) => `demo/${f.s
 L.designs.push({ id: 'yours', name: 'Yours', post: { w: 1080, h: 1350, files: [{ src: 'yours.webp', film: false }] } });
 const find = (id) => L.designs.find((d) => d.id === id), itemOf = (d, kind) => d[kind] ?? d.story ?? d.post ?? d.reel;
 
-/* ---- What each card shows. n: how many things there are to see in it, one after the other; each takes `unit` of a screen's height to scroll by ---- */
+/* ---- What each card shows. n: how many things there are to see in it, one after the other; each takes `unit` of a screen's height to scroll by, or as
+   many times that as `long` says ---- */
 const FRESH = { a: 'tide', b: '', which: 'a', screen: 'home', on: 'iphone', marks: false, room: 0 };
 const ON = ['iphone', 'iphone-small', 'android', 'duo', 'duo-open', 'tablet', 'desktop'], TWO = ['both', 'a', 'b'], TURNS = ['tide', 'seven', 'three'], MOST = 10;
 let turn = 0;
@@ -24,12 +25,13 @@ const TALE = {
   devices: { n: ON.length, unit: 0.27, shows: (i) => ({ on: ON[i] }) },
   screens: { n: SCREENS.length, unit: 0.3, shows: (i) => ({ screen: SCREENS[i].id }) },
   two: { n: 3, unit: 0.36, shows: (i) => ({ b: 'seven', which: TWO[i] }) },
-  covered: { n: 2, unit: 0.3, shows: (i) => ({ screen: 'post', on: 'iphone-small', marks: i > 0 }) },
+  covered: { n: 2, unit: 0.3, long: [1, 2.2], shows: (i) => ({ screen: 'post', on: 'iphone-small', marks: i > 0 }) },
   room: { n: 1, unit: 0.8, shows: (i, p) => ({ screen: 'post', on: 'iphone-small', marks: true, room: MOST * clamp(p * 1.25) }) },
   films: { n: 1, unit: 0.25, shows: () => ({ a: 'waves', screen: 'reel' }) },
   yours: { n: 0, shows: () => ({ a: 'yours' }) },
 };
-const cards = [...$('tale').querySelectorAll('.part')].map((el) => ({ el, id: el.dataset.is, spot: el.querySelector('.spot'), ...TALE[el.dataset.is] }));
+const cards = [...$('tale').querySelectorAll('.part')].map((el) => { const c = { el, id: el.dataset.is, spot: el.querySelector('.spot'), ...TALE[el.dataset.is] }; c.long ??= Array(c.n).fill(1); c.all = c.long.reduce((a, b) => a + b, 0); return c; });
+const before = (c, i) => c.long.slice(0, i).reduce((a, b) => a + b, 0) / (c.all || 1);                          // how far along a card its i-th thing begins, 0 to 1
 
 /* ---- The device ---- */
 let dusk = false;
@@ -59,7 +61,7 @@ const stage = new Stage($('a'), $('b'), (view, side, s, how) => {
 /* ---- Where the page is scrolled to, and what that shows ---- */
 let tops = [], at = { card: cards[0], i: 0, p: 0 }, shown = '';
 function measure() {
-  for (const c of cards) c.el.style.setProperty('--rest', `${Math.round((c.n || 0) * (c.unit ?? 0) * innerHeight)}px`);
+  for (const c of cards) c.el.style.setProperty('--rest', `${Math.round(c.all * (c.unit ?? 0) * innerHeight)}px`);
   let y = $('tale').getBoundingClientRect().top + scrollY;
   tops = cards.map((c) => { const t = y; c.rest = parseFloat(getComputedStyle(c.el).marginBottom) || 0; y += c.el.offsetHeight + c.rest; return t; });
 }
@@ -67,7 +69,7 @@ function look() {
   let k = 0;
   cards.forEach((_, j) => { if (j && tops[j] - scrollY < innerHeight * 0.5) k = j; });      // the next one has come half way up: from here on it is about that
   const card = cards[k], p = card.rest ? clamp((scrollY - tops[k]) / card.rest) : 0;
-  return { card, p, i: Math.min(Math.max(0, card.n - 1), Math.floor(p * card.n)) };
+  return { card, p, i: Math.max(0, card.long.findLastIndex((_, i) => before(card, i) <= p + 1e-6)) };
 }
 function room(card) {
   const c = card.el.getBoundingClientRect(), r = card.spot.getBoundingClientRect();
@@ -113,7 +115,7 @@ function controls(s) {
   }
 }
 /** Scrolls to the i-th thing of a card. */
-const go = (card, i, behavior = moves() ? 'smooth' : 'auto') => scrollTo({ top: tops[cards.indexOf(card)] + (card.rest * (i + 0.5)) / Math.max(1, card.n), behavior });
+const go = (card, i, behavior = moves() ? 'smooth' : 'auto') => scrollTo({ top: tops[cards.indexOf(card)] + (card.rest * (before(card, i) + before(card, i + 1))) / 2, behavior });
 for (const [id, row] of ROWS) row.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(cards.find((c) => c.id === id), [...row.querySelectorAll('button')].indexOf(b) === -1 ? 0 : id === 'two' ? TWO.indexOf(b.dataset.v) : [...row.querySelectorAll('button')].indexOf(b)); });
 $('room').addEventListener('input', (e) => { const c = cards.find((c) => c.id === 'room'); scrollTo({ top: tops[cards.indexOf(c)] + (c.rest * Number(e.target.value)) / MOST / 1.25, behavior: 'instant' }); });
 for (const c of cards) c.spot.addEventListener('click', () => {                          // a tap on the device: the next thing it can show
