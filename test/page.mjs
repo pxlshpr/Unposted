@@ -447,7 +447,7 @@ const CHECKS = {
     }));
   },
 
-  async 'the page about it is worked by hand as well as by scrolling'({ open }) {
+  async 'the page about it is worked by hand as well as by scrolling'({ open, plays }) {
     const p = await open(ABOUT, PHONE), at = () => p.evaluate(async () => { for (let y = -1, n = 0; n < 5; await new Promise((r) => setTimeout(r, 60))) { n = scrollY === y ? n + 1 : 0; y = scrollY; } await rest(); const l = about.look(); return [l.card.id, l.i, lies().map((v) => v.dev).join()]; });
     const to = (id, i = 0) => p.evaluate(([id, i]) => about.go(about.cards.find((c) => c.id === id), i, 'instant'), [id, i]).then(at);
     assert.deepEqual(await to('devices'), ['devices', 0, 'iphone']);
@@ -480,6 +480,12 @@ const CHECKS = {
       assert.deepEqual(await top(p), ['/unposted/about', hash, 0]);
     }
     assert.deepEqual(await top(await open(`${ABOUT}/${hash}`, PHONE)), ['/unposted/about/', hash, 0]);
+    // and the film runs for whoever asked for it, also when its player isn't there yet
+    if (hash === '#film' && plays) for (const slow of [null, /\/flick-[0-9a-f]+\.js$/]) {
+      const q = await open(ABOUT, { ...PHONE, ...(slow ? { slow } : {}) });
+      await q.tap(link);
+      await q.waitForFunction(() => document.querySelector('#film flick-video').currentTime > 0.4);
+    }
   },
 
   async 'the page about it without movement, without GSAP, and without any script at all'({ open, bare }) {

@@ -159,6 +159,8 @@ document.addEventListener('click', (e) => {
   e.preventDefault();
   if (location.hash !== a.hash) location.hash = a.hash;
   there.scrollIntoView();
+  const film = there.querySelector('flick-video');                                       // whoever asks for the film wants to see it run: a browser takes the tap for that as well
+  if (film) customElements.get('flick-video') ? film.play() : customElements.whenDefined('flick-video').then(() => film.play());
 });
 for (const b of document.querySelectorAll('.codebox .copy, blockquote .go')) b.addEventListener('click', async () => {
   const text = b.parentElement.querySelector('code, p').textContent;
