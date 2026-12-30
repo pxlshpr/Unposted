@@ -204,7 +204,7 @@ body.full .ab { position: fixed; z-index: 9; left: 0; right: 0; bottom: 12px; wi
 
 /* ---- A wide window: the posts down the left, the settings always there on the right ---- */
 @media (min-width: 900px) {
-  body { display: grid; grid-template: "list top panel" auto "list ab panel" auto "list stage panel" 1fr "list screens panel" auto / 250px 1fr 336px; }
+  body { display: grid; grid-template: "list top panel" auto "list ab panel" auto "list stage panel" 1fr "list screens panel" auto / 250px minmax(0, 1fr) 336px; }
   body::before, body::after { content: ""; position: fixed; z-index: 2; top: 0; bottom: 0; left: 249px; width: 36px; background: var(--panel); image-rendering: pixelated; pointer-events: none; -webkit-mask: var(--side) 0 0 / 36px 24px repeat-y; mask: var(--side) 0 0 / 36px 24px repeat-y; }
   body::after { left: auto; right: 335px; transform: scaleX(-1); }
   .top { z-index: 4; grid-area: top; padding: 14px 34px 8px 44px; min-height: 74px; }
@@ -244,5 +244,13 @@ body.full .ab { position: fixed; z-index: 9; left: 0; right: 0; bottom: 12px; wi
   .panel .lean button { width: 100%; }
   body.full { grid-template: "stage" 1fr / 1fr; }
   body.full::before, body.full::after, body.full .brand { display: none; }
+}
+@media (min-width: 900px) and (max-width: 1080px) {                                                      /* an iPhone Duo held wide: the sides give way, so the page is never wider than the window */
+  body { grid-template-columns: 232px minmax(0, 1fr) 310px; }
+  body::before { left: 231px; }
+  body::after { right: 309px; }
+  .top { padding-left: 40px; padding-right: 26px; }
+  .screens button { padding: 0 11px; font-size: 25px; }
+  .at-line::after { left: 11px; right: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
