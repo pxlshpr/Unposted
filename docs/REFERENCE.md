@@ -201,4 +201,8 @@ node demo/publish.mjs /path/to/your/site https://example.com/unposted
 cp node_modules/gsap/dist/gsap.min.js /path/to/your/site/unposted/gsap.js
 ```
 
-This is what stands at [pxlshpr.app/unposted](https://pxlshpr.app/unposted): visitors see the bakery, and put in pictures and films of their own, which stay in their browser. It is a folder of plain files. `--hidden` asks search engines to stay away. What has eight letters and digits in its name (`tool-1a2b3c4d.js`) may be kept for good, the rest should be asked for each time. The last line is separate because [GSAP](https://gsap.com/licensing/) isn't ours to hand on; without it nothing moves, and everything works.
+This is what stands at [pxlshpr.app/unposted](https://pxlshpr.app/unposted): visitors see the bakery, and put in pictures and films of their own, which stay in their browser. It is a folder of plain files. The page about it is at `/unposted/about`.
+
+Both pages tell the browser that they may only ask for their own files (a content security policy, in the page itself). So what a visitor puts in can't be sent anywhere, on any host, and a script that your host adds to every page doesn't run on these two.
+
+`--hidden` asks search engines to stay away. What has eight letters and digits in its name (`tool-1a2b3c4d.js`) may be kept for good, the rest should be asked for each time. The last line is separate because [GSAP](https://gsap.com/licensing/) isn't ours to hand on; without it nothing moves, and everything works.

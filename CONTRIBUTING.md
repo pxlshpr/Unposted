@@ -15,13 +15,13 @@ npx playwright-core install webkit chromium firefox
 npm run test:page            # the page itself, in the three engines: a few minutes
 ```
 
-`node test/page.mjs webkit cold a_visitor` runs one engine, and only the checks whose names begin like this. What you change in `web/` is there when you reload.
+`node test/page.mjs webkit cold a_visitor` runs one engine, and only the checks whose names begin like this. With `SLOW=6` in front, Chrome is as slow as on a computer of long ago. What you change in `web/` is there when you reload.
 
 ## Find your way
 
 - `lib/` is the command: `main.mjs` reads what was asked for, `read.mjs` the folder, `serve.mjs` is the little server, `picture.mjs` makes pictures, `write.mjs` the plain files.
 - `web/` is the page, as the browser gets it. `app.js` is what you touch, `view.js` one device with one screen, `instagram.js` and `.css` the screens, `devices.js` and `.css` the devices.
-- `demo/` is the page that explains it, and what puts both into a website. `film/` makes the film on it.
+- `demo/` is the page that explains it, and what puts both into a website. `film/` makes the film on it, `demo/strip.mjs` the little moving strip for a link to it.
 - [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) says how the parts work together, and why some things look odd.
 
 ## When Instagram moves something

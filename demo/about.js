@@ -152,6 +152,14 @@ function choose() {
 $('mine').addEventListener('click', choose);
 
 /* ---- The rest of the page ---- */
+// A link to something on this page: it is gone to here, for a host may have written the address with a / more, and then it would be another page
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a'), there = a?.pathname === new URL('about', document.baseURI).pathname && $(a.hash.slice(1));
+  if (!there || e.metaKey || e.ctrlKey) return;
+  e.preventDefault();
+  if (location.hash !== a.hash) location.hash = a.hash;
+  there.scrollIntoView();
+});
 for (const b of document.querySelectorAll('.codebox .copy, blockquote .go')) b.addEventListener('click', async () => {
   const text = b.parentElement.querySelector('code, p').textContent;
   try { await navigator.clipboard.writeText(text); } catch { const r = document.createRange(); r.selectNodeContents(b.parentElement.querySelector('code, p')); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand('copy'); }

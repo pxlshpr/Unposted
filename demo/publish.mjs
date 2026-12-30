@@ -63,7 +63,9 @@ for (const d of list.designs) for (const k of ['post', 'story', 'reel']) for (co
 const pack_ = JSON.parse(text(join(here, '../package.json'))), github = `https://github.com/${/github\.com\/([\w-]+\/[\w-]+)/.exec(JSON.stringify(pack_.repository))[1]}`, filmed = existsSync(join(here, 'film'));
 const SAY = { title: 'Unposted: see it before you post it', words: 'Your picture or film in Instagram’s own screens, on every device, one against the other. It stays in your browser.' };
 const ABOUT = { title: 'What Unposted does', words: 'See your picture or film in Instagram’s own screens before you post it: on every device, one design against another, with what gets covered.' };
-const head = (path, say) => `<base href="/${folder}/">${hidden ? '' : `<link rel="canonical" href="${address}${path}">`}<meta name="description" content="${say.words}"><meta property="og:type" content="website"><meta property="og:url" content="${address}${path}"><meta property="og:title" content="${say.title}"><meta property="og:description" content="${say.words}">${existsSync(join(here, 'card.jpg')) ? `<meta property="og:image" content="${address}/card.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">` : ''}`;
+// What a page may ask for, for the browser to see to: its own files, and what a visitor has put in. So nothing can carry that anywhere, whatever a script does.
+const ONLY = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'none'";
+const head = (path, say) => `<meta http-equiv="Content-Security-Policy" content="${ONLY}"><base href="/${folder}/"><meta name="apple-mobile-web-app-title" content="Unposted">${hidden ? '' : `<link rel="canonical" href="${address}${path}">`}<meta name="description" content="${say.words}"><meta property="og:type" content="website"><meta property="og:url" content="${address}${path}"><meta property="og:title" content="${say.title}"><meta property="og:description" content="${say.words}">${existsSync(join(here, 'card.jpg')) ? `<meta property="og:image" content="${address}/card.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">` : ''}`;
 let html = text(join(web, 'index.html'));
 html = swap(html, '<html lang="en">', '<html lang="en" data-posts="own">');
 html = swap(html, '<title>Unposted</title>', `<title>${SAY.title}</title>\n${head('', SAY)}`);
@@ -80,10 +82,12 @@ about = swap(about, '<title>Unposted</title>', `<title>${ABOUT.title}</title>\n$
 if (!hidden) about = swap(about, '<meta name="robots" content="noindex">\n', '');
 about = swap(about, '<script src="gsap.js" defer></script>', `${within(list)}<script src="gsap.js" defer></script>`);
 about = about.replace(/demo\/([\w-]+)\.webp/g, (all, n) => (done.has(`${n}.png`) ? `demo/${done.get(`${n}.png`)}` : all));                     // where there is no cwebp they stayed what they were
-put('about.html', swap(swap(about, 'href="about.css"', `href="${aboutCss}"`), 'src="about.js"', `src="${aboutJs}"`));
+about = about.replaceAll('href="#', 'href="about#');                                      // everything on the page goes by its <base>, also what is on the page itself
+put('about/index.html', swap(swap(about, 'href="about.css"', `href="${aboutCss}"`), 'src="about.js"', `src="${aboutJs}"`));       // in a folder: /unposted/about is found on any host then
 for (const f of ['phone.webp', 'yours.webp']) put(f === 'yours.webp' ? 'demo/yours.webp' : f, readFileSync(join(here, f)));
 for (const d of [web, here]) for (const f of readdirSync(join(d, 'fonts'))) put(`fonts/${f}`, readFileSync(join(d, 'fonts', f)));
-for (const f of ['icon.svg', 'ship.svg']) put(f, readFileSync(join(web, f)));
+for (const f of ['icon.svg', 'icon-180.png', 'ship.svg']) put(f, readFileSync(join(web, f)));
+put('strip.svg', readFileSync(join(here, 'strip.svg')));                                  // for the site's own pages, beside a link to this one
 put('llms.txt', readFileSync(join(here, '../llms.txt')));                                // the page sends assistants there
 if (existsSync(join(here, 'card.jpg'))) put('card.jpg', readFileSync(join(here, 'card.jpg')));
 if (filmed) cpSync(join(here, 'film'), join(out, 'film'), { recursive: true });

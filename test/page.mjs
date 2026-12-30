@@ -26,7 +26,6 @@ const tool = await serve({ where: [BAKERY] }), TOOL = `http://127.0.0.1:${tool.p
 const site = mkdtempSync(join(tmpdir(), 'unposted-site-')), TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.mp4': 'video/mp4', '.woff2': 'font/woff2' };
 const web = createServer((q, r) => {
   let f = join(site, decodeURIComponent(new URL(q.url, 'http://x').pathname));
-  try { statSync(f); } catch { f += '.html'; }
   try { if (statSync(f).isDirectory()) f = join(f, 'index.html'); } catch { return r.writeHead(404).end(); }
   const n = statSync(f).size, m = /^bytes=(\d+)-(\d*)$/.exec(q.headers.range ?? ''), a = m ? +m[1] : 0, b = m?.[2] ? Math.min(+m[2], n - 1) : n - 1;
   r.writeHead(m ? 206 : 200, { 'content-type': TYPE[extname(f)] ?? 'application/octet-stream', 'content-length': b - a + 1, 'accept-ranges': 'bytes', ...(m ? { 'content-range': `bytes ${a}-${b}/${n}` } : {}) });
@@ -43,12 +42,13 @@ writeFileSync(join(posts, 'unposted.json'), JSON.stringify({ ...JSON.parse(readF
 await write({ where: [posts], out: join(site, 'posts'), address: 'https://example.com/posts' });
 
 /* ---- Helpers that run in the page ---- */
-const IN = () => {
+const IN = (slow) => {
   window.__bad = [];
   addEventListener('error', (e) => __bad.push(`${e.message} ${e.filename}:${e.lineno}`));
   addEventListener('unhandledrejection', (e) => __bad.push(String(e.reason?.stack ?? e.reason)));
   window.views = () => window.unposted?.views ?? window.about?.stage.views;
-  window.rest = async (ms = 900) => { for (let t = 0, still = 0; t < ms * 4 && still < 4; t += 50) { await new Promise((r) => setTimeout(r, 50)); still = views() && !views().some((v) => v.body.going || v.pixels.on || v.layers.length > 1) ? still + 1 : 0; } };
+  // until nothing moves: four times in a row, with a picture drawn in between, for a slow computer may need longer for one than that takes
+  window.rest = async (ms = 900) => { for (let end = performance.now() + ms * 4 * slow, still = 0; performance.now() < end && still < 4; ) { await new Promise((r) => setTimeout(r, 50)); await new Promise((r) => requestAnimationFrame(r)); still = views() && !views().some((v) => v.body.going || v.pixels.on || v.layers.length > 1) ? still + 1 : 0; } };
   window.lies = () => views().filter((v) => !v.root.hidden).map((v) => { const a = v.body.at, s = document.getElementById('stage').getBoundingClientRect(); return { x: a.x - a.left, y: a.y - a.top, r: a.x + a.w + a.right, b: a.y + a.h + a.foot, W: s.width, H: s.height, layers: v.layers.length, dev: v.dev.id, k: a.w / v.layer.w }; });
 };
 const there = (p) => p.waitForFunction(() => (window.about || window.unposted?.list?.designs?.length) && document.querySelector('.slot .media, .slot .swipe'), null, { timeout: LIMIT * 2 }), ready = (p) => there(p).then(() => p.evaluate(() => rest()));
@@ -322,7 +322,7 @@ const CHECKS = {
     assert.ok(same && !paused && b !== a, `${a} → ${b}, ${paused ? 'paused' : 'going'}, ${same ? 'the same' : 'another one'}`);
   },
 
-  async 'a visitor’s own pictures: in, named, kept, one to swipe, out again; and nothing is sent'({ open, ctx }) {
+  async 'a visitor’s own pictures: in, named, kept, one to swipe, out again; and nothing is sent'({ open }) {
     const p = await open(SITE, { ...PHONE, acceptDownloads: true }), asked = [], said = () => p.evaluate(() => unposted.list.designs.map((d) => [d.name, ...['post', 'story', 'reel'].filter((k) => d[k]).map((k) => `${k} ${d[k].files.length}`)]));
     assert.equal(await p.evaluate(() => unposted.list.demo), true);
     const files = ['tide-post.png', 'seven-post.png', 'tide-story.png'].map((f, i) => ({ name: ['menu-post.png', 'IMG_2041.PNG', 'menu-story.png'][i], mimeType: 'image/png', buffer: readFileSync(join(BAKERY, f)) }));
@@ -359,7 +359,21 @@ const CHECKS = {
     await p.evaluate(() => rest());
     assert.deepEqual((await state(p)).a, 'tide');
     assert.ok(asked.every((x) => x.startsWith(`GET ${SITE}`)), `only the page's own files: ${asked}`);
-    void ctx;
+    const wall = () => new Promise((r) => { document.addEventListener('securitypolicyviolation', (e) => r(e.effectiveDirective)); fetch('https://example.com/asked').catch(() => {}); setTimeout(() => r('it went'), 4000); });
+    assert.equal(await p.evaluate(wall), 'connect-src', 'and the browser itself lets nothing be sent');
+  },
+
+  async 'a visitor’s own film: it plays, is kept, and plays again'({ open, plays }) {
+    const p = await open(SITE, PHONE), runs = () => p.waitForFunction(() => { const v = document.querySelector('#a video') ?? document.querySelector('#a flick-video')?.shadowRoot?.querySelector('video'); return v?.currentTime > 0.3 && v.currentSrc.startsWith('blob:'); });
+    const [choose] = await Promise.all([p.waitForEvent('filechooser'), p.tap('.thumb.mine')]);
+    await choose.setFiles({ name: 'waves.mp4', mimeType: 'video/mp4', buffer: readFileSync(join(BAKERY, 'waves-reel.mp4')) });
+    if (!plays) return p.waitForFunction(() => /waves\.mp4 is of a kind this browser can’t play/.test(document.getElementById('toast').textContent)).then(() => 'said that it can’t');
+    await p.waitForFunction(() => unposted.list.yours);
+    assert.deepEqual(await p.evaluate(() => [unposted.list.designs.map((d) => d.name), unposted.state.screen]), [['Waves'], 'reel']);
+    await runs();
+    await p.reload();
+    await ready(p);
+    await runs();
   },
 
   async 'the page as plain files: first words that go at a touch, no warnings, the same views, also without the \/ behind its folder'({ open }) {
@@ -438,6 +452,14 @@ const CHECKS = {
     await at();
     assert.match(await p.textContent('#much'), /^[78] %$/);
     assert.equal(await p.textContent('#clear'), 'Nothing is covered any more.');
+    // what leads to something further down on the page does, once and again, and so does a link from elsewhere
+    const top = (q) => q.evaluate(async () => { await new Promise((r) => setTimeout(r, 400)); return [location.pathname, location.hash, Math.round(document.getElementById('film').getBoundingClientRect().top)]; });
+    for (let i = 0; i < 2; i++) {
+      await to('top');
+      await p.tap('a[href$="#film"]');
+      assert.deepEqual(await top(p), ['/unposted/about', '#film', 0]);
+    }
+    assert.deepEqual(await top(await open(`${ABOUT}/#film`, PHONE)), ['/unposted/about/', '#film', 0]);
   },
 
   async 'the page about it without movement, without GSAP, and without any script at all'({ open, bare }) {
@@ -477,9 +499,9 @@ const CHECKS = {
 /* ---- Run ---- */
 let wrong = 0;
 await Promise.all(engines.map(async (engine) => {
-  let b, plays = engine !== 'firefox';
-  if (engine === 'chromium') b = await pw.chromium.launch({ channel: 'chrome' }).catch(() => { plays = false; return pw.chromium.launch(); });
-  else b = await pw[engine].launch();
+  const b = engine === 'chromium' ? await pw.chromium.launch({ channel: 'chrome' }).catch(() => pw.chromium.launch()) : await pw[engine].launch();
+  const some = await b.newPage(), plays = await some.evaluate(() => document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028"') !== '');        // not every one of them has H.264
+  await some.close();
   const jobs = Object.entries(CHECKS).filter(([n]) => !only.length || only.some((w) => n.startsWith(w)));
   await Promise.all([1, 2, 3].map(async () => {
     for (let j; (j = jobs.shift()); ) {
@@ -493,8 +515,8 @@ await Promise.all(engines.map(async (engine) => {
         if (slow) await p.route(slow, async (r) => { await wait(1300); await r.continue().catch(() => {}); });
         p.on('pageerror', (e) => bad.push(String(e)));
         p.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('favicon')) bad.push(`${r.status()} ${r.url()}`); });       // not every engine says so by itself
-        p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/preload|Range|favicon|autoplay|willReadFrequently|NetworkError when attempting/i.test(m.text())) bad.push(m.text()); });
-        await p.addInitScript(IN);
+        p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/preload|Range|favicon|autoplay|willReadFrequently|NetworkError when attempting|example\.com\/asked/i.test(m.text())) bad.push(m.text()); });
+        await p.addInitScript(IN, LIMIT / 8000);
         await p.goto(url);
         if (!vacant) await ready(p);
         return p;
