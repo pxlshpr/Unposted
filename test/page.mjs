@@ -659,6 +659,7 @@ const CHECKS = {
     await Promise.all([1, 2, 3].map(async () => {
       for (let j; (j = sizes.shift()); ) {
         const [width, height] = j, p = await open(ABOUT, { viewport: { width, height }, reducedMotion: 'reduce' });
+        assert.equal(await p.evaluate(() => [...document.querySelectorAll('#screens button')].map((b) => b.dataset.v).join()), 'home,post,story,grid,reel', 'the places on Instagram, and nothing else');
         for (const [id, i] of await p.evaluate(() => about.cards.flatMap((c) => Array.from({ length: Math.max(1, c.n) }, (_, i) => [c.id, i])))) {
           const got = await p.evaluate(async ([id, i]) => {
             const c = about.cards.find((c) => c.id === id);

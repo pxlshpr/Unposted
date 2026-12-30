@@ -8,6 +8,13 @@ body { color: var(--ink); font: 400 15px/20px 'Space Grotesk', system-ui, sans-s
 
 /* ---- Over it ---- */
 .top, .ab, .screens, .strip-of { z-index: 3; }
+/* The tabs stand in one line; when there is no room for all of them they can be pushed along. Six fit on any phone. */
+.screens { justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.screens::-webkit-scrollbar { display: none; }
+.screens button { flex: none; white-space: nowrap; }
+.screens button:first-of-type { margin-left: auto; }
+.screens button:last-of-type { margin-right: auto; }
+@media (max-width: 420px) { .screens:has(button:nth-of-type(6)) button { padding: 0 clamp(5px, calc((100vw - 276px) / 12), 12px); } }
 .top { position: relative; display: flex; align-items: center; padding: 7px 6px 5px 14px; min-height: 58px; }
 .brand { flex: none; position: relative; display: flex; align-items: center; margin-right: 11px; color: inherit; text-decoration: none; }
 a.brand::after { content: ""; position: absolute; inset: -9px; }                                       /* room for a thumb */

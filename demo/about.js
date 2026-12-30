@@ -17,13 +17,14 @@ const find = (id) => L.designs.find((d) => d.id === id), itemOf = (d, kind) => d
 
 /* ---- What each card shows. n: how many things there are to see in it, one after the other; each takes `unit` of a screen's height to scroll by, or as
    many times that as `long` says ---- */
+const PLACES = SCREENS.filter((s) => s.shows !== 'picture');                             // on Instagram
 const FRESH = { a: 'tide', b: '', which: 'a', screen: 'home', on: 'iphone', marks: false, room: 0 };
 const ON = ['iphone', 'iphone-small', 'android', 'duo', 'duo-open', 'tablet', 'desktop'], TWO = ['both', 'a', 'b'], TURNS = ['tide', 'seven', 'three'], MOST = 10;
 let turn = 0;
 const TALE = {
   top: { n: 0, shows: () => ({ a: TURNS[turn] }) },
   devices: { n: ON.length, unit: 0.27, shows: (i) => ({ on: ON[i] }) },
-  screens: { n: SCREENS.length, unit: 0.3, shows: (i) => ({ screen: SCREENS[i].id }) },
+  screens: { n: PLACES.length, unit: 0.3, shows: (i) => ({ screen: PLACES[i].id }) },
   two: { n: 3, unit: 0.36, shows: (i) => ({ b: 'seven', which: TWO[i] }) },
   covered: { n: 2, unit: 0.3, long: [1, 2.2], shows: (i) => ({ screen: 'post', on: 'iphone-small', marks: i > 0 }) },
   room: { n: 1, unit: 0.8, shows: (i, p) => ({ screen: 'post', on: 'iphone-small', marks: true, room: MOST * clamp(p * 1.25) }) },
@@ -89,7 +90,7 @@ function play(again = false, how = {}) {
 
 /* ---- The controls ---- */
 $('devices').innerHTML = ON.map((id) => `<button data-v="${id}" aria-label="${device(id).name}">${outline(device(id), 0.8)}</button>`).join('');
-$('screens').innerHTML = SCREENS.map((s) => `<button data-v="${s.id}">${s.name}</button>`).join('');
+$('screens').innerHTML = PLACES.map((s) => `<button data-v="${s.id}">${s.name}</button>`).join('');
 const ROWS = [['devices', $('devices'), (s) => s.on, 'at-device'], ['screens', $('screens'), (s) => s.screen, 'at-line'], ['two', $('ab'), (s) => s.which, 'at-pill']];
 function controls(s) {
   const { card } = at;
@@ -100,7 +101,7 @@ function controls(s) {
   }
   const d = device(s.on);
   if (card.id === 'devices') $('device').innerHTML = `${d.name} <span>${d.w} × ${d.h} points</span>`;
-  if (card.id === 'screens') $('screen').textContent = SCREENS.find((x) => x.id === s.screen).says;
+  if (card.id === 'screens') $('screen').textContent = PLACES.find((x) => x.id === s.screen).says;
   if (card.id === 'covered' || card.id === 'room') {
     const p = lit(find(s.a), s.room), bad = p ? judge(p, stage.one.layer.over).find((b) => b.name === 'the name') : null, el = card.id === 'covered' ? $('found') : $('clear');
     if (p) el.textContent = bad ? bad.says : 'Nothing is covered any more.';
