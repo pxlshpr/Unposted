@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>Unposted</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="instagram.css">
+<link rel="stylesheet" href="devices.css">
+<i id="probe" style="background:#fff"></i><i id="probe2"></i>
+
+<header class="top">
+  <div class="names"><b id="name"></b><small id="note"></small><button id="chip" hidden></button></div>
+  <button class="round" id="star" aria-label="Pick this one" aria-pressed="false"></button>
+  <button class="round" id="compare" aria-label="Compare two" aria-pressed="false"></button>
+  <button class="round" id="full" aria-label="Fill the screen"></button>
+  <button class="round" id="open" aria-label="Settings" aria-expanded="false"></button>
+</header>
+
+<div class="ab" id="ab" role="group" aria-label="Which of the two" hidden>
+  <button data-side="a"><i>A</i><span id="nameA"></span></button>
+  <button data-side="b"><i>B</i><span id="nameB"></span></button>
+  <button data-side="both"><span>Both</span></button>
+</div>
+
+<main class="stage" id="stage">
+  <div class="slot" id="a"><div></div></div>
+  <div class="slot" id="b" hidden><div></div></div>
+  <p class="empty" id="empty" hidden></p>
+</main>
+
+<nav class="screens" id="screens" aria-label="Where it is seen"></nav>
+<nav class="strip-of" id="strip" aria-label="The posts"></nav>
+
+<aside class="panel" id="panel" aria-label="Settings">
+  <header><b>How it is shown</b><button class="round" id="shut" aria-label="Close"></button></header>
+  <div class="inside" id="inside"></div>
+</aside>
+<button class="round" id="back" aria-label="Back to the tool" hidden></button>
+<div class="veil" id="veil"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script type="module" src="app.js"></script>
+</html>

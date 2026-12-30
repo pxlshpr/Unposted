@@ -1,0 +1,27 @@
+/* A device: its screen at its own size in points, scaled as one; the body lies around it and never takes a touch. */
+.device { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.device > .screen { position: absolute; overflow: hidden; border-radius: var(--corner, 0); background: #000; isolation: isolate; transform: translateZ(0); }
+.device .shell, .device .island, .device .hole, .device .fold { position: absolute; pointer-events: none; }
+.shell { border-radius: var(--r); }
+.shell .rim { position: absolute; inset: 0; border-radius: var(--r); border: solid #050506; border-width: var(--e); box-shadow: inset 0 0 0 calc(var(--e) * .02) #000, 0 0 0 1.5px #77787c, 0 0 0 2.6px #2a2b2e; background: none; }
+.shell .rim::after { content: ""; position: absolute; inset: calc(var(--e) * -1 + 1px); border-radius: calc(var(--r) - 1px); border: 2.4px solid #2f3034; border-top-color: #4a4b50; }
+.shell .key { position: absolute; width: 3px; background: linear-gradient(90deg, #6d6e73, #2d2e31); }
+.shell .key.l { left: -4.4px; border-radius: 2px 0 0 2px; }
+.shell .key.r { right: -4.4px; border-radius: 0 2px 2px 0; background: linear-gradient(270deg, #6d6e73, #2d2e31); }
+.shell.old { border-radius: 54px; background: #0b0b0c; box-shadow: inset 0 0 0 2.5px #35363a, 0 0 0 1.5px #77787c; z-index: -1; }
+.shell.old .ear { position: absolute; left: 50%; top: 50px; width: 60px; height: 6px; margin-left: -30px; border-radius: 3px; background: #232427; }
+.shell.old .press { position: absolute; left: 50%; bottom: 20px; width: 64px; height: 64px; margin-left: -32px; border-radius: 50%; box-shadow: inset 0 0 0 2px #3a3b3f; }
+.island { z-index: 9; left: 50%; top: 14px; width: 124px; height: 36px; margin-left: -62px; border-radius: 18px; background: #000; }
+.hole { z-index: 9; left: 50%; top: 15px; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; background: #000; }
+.hole.corner { left: auto; right: 23px; top: 20px; width: 38px; height: 38px; }
+.fold { z-index: 9; }
+.fold.v { left: 50%; top: 0; bottom: 0; width: 40px; margin-left: -20px; background: linear-gradient(90deg, transparent, rgba(0, 0, 0, .05) 40%, rgba(255, 255, 255, .06) 52%, transparent); }
+.fold.h { top: 50%; left: 0; right: 0; height: 40px; margin-top: -20px; background: linear-gradient(transparent, rgba(0, 0, 0, .05) 40%, rgba(255, 255, 255, .06) 52%, transparent); }
+.win { position: absolute; left: -1px; right: -1px; top: -52px; height: 52px; border-radius: 12px 12px 0 0; background: #e8e9eb; box-shadow: 0 0 0 1px #0002; display: flex; align-items: center; gap: 8px; padding: 0 18px; color: #55585d; font: 500 13px/1 -apple-system, system-ui, sans-serif; }
+.win > i { width: 12px; height: 12px; border-radius: 50%; background: #c4c6ca; }
+.win b { position: absolute; left: 50%; transform: translateX(-50%); width: 420px; height: 30px; border-radius: 8px; background: #fff; display: grid; place-items: center; font-weight: 500; }
+.win span { margin-left: 14px; }
+.dark .win { background: #2a2b2e; color: #b6b9be; }
+.dark .win > i { background: #4c4e53; }
+.dark .win b { background: #1a1b1d; }
+.device.framed.browser > .screen { border-radius: 0 0 10px 10px; }
