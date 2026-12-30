@@ -45,13 +45,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outl
 .screens button.on { color: var(--ink); }
 .screens button.on::after { content: ""; position: absolute; left: 13px; right: 13px; bottom: 4px; height: 2.5px; border-radius: 2px; background: currentColor; }
 
-.strip-of { display: flex; gap: 8px; padding: 6px 18px calc(12px + var(--foot-room)); overflow: auto hidden; scrollbar-width: none; scroll-padding: 0 18px; }
+/* Every little picture has its size from here and not from the picture in it: Safari takes a picture's own width for the button's, and the second one would start a screen further on. */
+.strip-of { --tall: 66px; display: flex; justify-content: safe center; gap: 8px; padding: 6px 18px calc(12px + var(--foot-room)); overflow: auto hidden; scrollbar-width: none; scroll-padding: 0 18px; }
+@media (min-width: 560px) and (max-width: 899px) and (min-height: 700px) { .strip-of { --tall: 98px; gap: 11px; padding-top: 10px; } }
 .strip-of::-webkit-scrollbar { display: none; }
 .thumb { position: relative; flex: none; display: block; text-align: left; }
-.thumb .shot { position: relative; display: block; height: 66px; border-radius: 9px; overflow: hidden; background: var(--well); box-shadow: 0 0 0 1px rgba(128, 130, 136, .25); }
-.thumb .shot img, .thumb .shot video { display: block; height: 100%; width: 100%; object-fit: cover; }
+.thumb .shot { position: relative; display: block; height: var(--tall); width: calc(var(--tall) * var(--ratio, .8)); border-radius: 9px; overflow: hidden; background: var(--well); box-shadow: 0 0 0 1px rgba(128, 130, 136, .25); }
+.thumb .shot img, .thumb .shot video { position: absolute; inset: 0; display: block; height: 100%; width: 100%; object-fit: cover; }
 .thumb.on .shot { box-shadow: 0 0 0 2px var(--table), 0 0 0 4.5px var(--ink); }
-.thumb .tag { position: absolute; left: 4px; top: 4px; min-width: 20px; height: 20px; border-radius: 10px; background: #111214; color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; }
+.thumb .tag { position: absolute; left: 4px; top: 4px; min-width: 20px; height: 20px; border-radius: 10px; background: #111214; color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; box-shadow: 0 0 0 1.5px #fff; }
 .thumb .star { position: absolute; right: 4px; top: 4px; color: #fff; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .6)); }
 .thumb .label { display: none; }
 
@@ -130,9 +132,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outl
   .ab { grid-area: ab; width: min(560px, calc(100% - 40px)); margin: 0 auto 8px; }
   .stage { grid-area: stage; }
   .screens { grid-area: screens; padding: 8px 0 16px; }
-  .strip-of { grid-area: list; flex-direction: column; overflow: hidden auto; padding: 18px 16px; border-right: 1px solid var(--line); gap: 6px; background: var(--card); }
+  .strip-of { --tall: 74px; grid-area: list; flex-direction: column; justify-content: flex-start; overflow: hidden auto; padding: 18px 16px; border-right: 1px solid var(--line); gap: 6px; background: var(--card); }
   .thumb { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px; border-radius: 14px; }
-  .thumb .shot { height: 74px; flex: none; }
+  .thumb .shot { flex: none; }
   .thumb.on { background: var(--well); }
   .thumb.on .shot { box-shadow: 0 0 0 1px rgba(128, 130, 136, .25); }
   .thumb .label { display: block; min-width: 0; font-size: 14px; line-height: 18px; font-weight: 600; }

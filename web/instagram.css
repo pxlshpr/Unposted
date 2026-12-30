@@ -122,7 +122,7 @@
 .reply span { flex: 1; height: 44px; border-radius: 22px; border: 1px solid rgba(255, 255, 255, .3); padding: 0 18px; font-size: 15.5px; line-height: 42px; margin-right: 3px; }
 .short .story > .pic, .short.story > .pic { border-radius: 0; }
 .short .reply { bottom: 12px; }
-.sticker { position: absolute; left: 50%; top: var(--sticker, 86%); transform: translate(-50%, -50%); display: flex; align-items: center; gap: 5px; padding: 9px 13px; border-radius: 10px; background: #fff; color: #3b52d6; font-weight: 700; font-size: 16px; text-transform: uppercase; letter-spacing: 0; box-shadow: 0 2px 10px rgba(0, 0, 0, .12); white-space: nowrap; }
+.sticker { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 5px; padding: 9px 13px; border-radius: 10px; background: #fff; color: #3b52d6; font-weight: 700; font-size: 16px; text-transform: uppercase; letter-spacing: 0; box-shadow: 0 2px 10px rgba(0, 0, 0, .12); white-space: nowrap; }
 
 /* The profile. */
 .grid .bar strong { font-size: 18px; font-weight: 700; }

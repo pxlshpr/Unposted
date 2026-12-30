@@ -91,7 +91,7 @@ function view(slot, d, w) {
   const alone = !S.frame && !S.chrome && !full, dev = alone && item ? { ...w, w: 402, h: Math.round((402 * item.h) / item.w), top: 0, kind: 'phone', strip: 0, corner: 0, wide: false, layout: '', cut: '' } : w;
   const o = {
     device: dev, screen: S.screen, dark: dark(), framed: S.frame && !full && dev.id !== 'own', chrome: S.chrome || full, item, account: L.account, caption: d.caption || d.name, counts: { ...L.counts, ...d.counts },
-    ago: L.ago, link: d.sticker ?? '', time: '9:41',
+    ago: L.ago, sticker: d.sticker, time: '9:41',
     tiles: [d, ...L.designs.filter((x) => x !== d && x.post)].slice(0, 6).map((x) => { const i = shown(x, 'post'); return i?.files[0].film === false ? { src: i.files[0].src, ours: x === d, many: i.files.length > 1 } : null; }).filter(Boolean),
   };
   const sig = JSON.stringify([o, S.marks]);
@@ -187,6 +187,29 @@ function bars() {
   $('chip').textContent = f.length === 1 ? 'One thing gets covered' : `${f.length} things to look at`;
 }
 
+/* The row's little pictures, made once and one after the other: a phone needn't hold a dozen full ones for them. */
+const little = new Map();
+let making = Promise.resolve();
+function tile(u) {
+  if (!little.has(u)) {
+    little.set(u, '');
+    making = making.then(async () => {
+      const i = new Image();
+      i.src = u;
+      await i.decode();
+      const c = document.createElement('canvas');
+      c.height = 300;
+      c.width = Math.round((300 * i.naturalWidth) / i.naturalHeight);
+      const g = c.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(i, 0, 0, c.width, c.height);
+      little.set(u, URL.createObjectURL(await blob(c, 'image/jpeg', 0.88)));
+      for (const t of $('strip').querySelectorAll('img')) if (t.dataset.of === u) t.src = little.get(u);
+    }).catch(() => little.delete(u));
+  }
+  return little.get(u);
+}
+
 let stripSig = '';
 function strip() {
   const kind = kindOf(), sig = JSON.stringify([kind, L.designs, S.a, S.b, S.side, S.picks, S.bleed]);
@@ -195,8 +218,8 @@ function strip() {
   stripSig = sig;
   $('strip').innerHTML = L.designs.map((d) => {
     const i = shown(d, kind) ?? shown(d, d.post ? 'post' : 'story'), on = d.id === S.a || d.id === S.b, tag = S.b && on ? (d.id === S.a ? 'A' : 'B') : '';
-    const pic = !i ? '' : i.files[0].film ? `<video src="${safe(i.files[0].src.endsWith('/') ? i.files[0].src + 'plain.mp4' : i.files[0].src)}#t=0.5" muted playsinline preload="metadata"></video>` : `<img src="${safe(i.files[0].src)}" alt="" loading="lazy">`;
-    return `<button class="thumb ${d.id === S[side()] || (S.side === 'both' && on) ? 'on' : ''}" data-id="${safe(d.id)}" aria-label="${safe(d.name)}"><span class="shot" style="aspect-ratio:${i ? `${i.w} / ${i.h}` : '4 / 5'}">${pic}</span><span class="label">${safe(d.name)}<small>${safe(d.note)}</small></span>${tag ? `<span class="tag">${tag}</span>` : ''}${S.picks.includes(d.id) ? `<span class="star">${svg(`<path d="${STAR}" fill="currentColor"/>`, 17)}</span>` : ''}</button>`;
+    const pic = !i ? '' : i.files[0].film ? `<video src="${safe(i.files[0].src.endsWith('/') ? i.files[0].src + 'plain.mp4' : i.files[0].src)}#t=0.5" muted playsinline preload="metadata"></video>` : `<img data-of="${safe(i.files[0].src)}" ${tile(i.files[0].src) ? `src="${tile(i.files[0].src)}"` : ''} alt="">`;
+    return `<button class="thumb ${d.id === S[side()] || (S.side === 'both' && on) ? 'on' : ''}" data-id="${safe(d.id)}" aria-label="${safe(d.name)}"><span class="shot" style="--ratio:${i ? (i.w / i.h).toFixed(4) : 0.8}">${pic}</span><span class="label">${safe(d.name)}<small>${safe(d.note)}</small></span>${tag ? `<span class="tag">${tag}</span>` : ''}${S.picks.includes(d.id) ? `<span class="star">${svg(`<path d="${STAR}" fill="currentColor"/>`, 17)}</span>` : ''}</button>`;
   }).join('');
   const on = $('strip').querySelector('.thumb.on');
   if (on) { const s = $('strip'), a = on.offsetLeft - 18, b = a + on.offsetWidth + 36; if (a < s.scrollLeft || b > s.scrollLeft + s.clientWidth) s.scrollTo({ left: a - 40, behavior: 'smooth' }); }
@@ -251,11 +274,11 @@ async function inspect() {
       if (!i || turn !== looking) continue;
       const b = S.bleed[key(d, kind)], p = light(b && (b.room || b.to) ? bleed(i, b) : i);
       lights.set(key(d, kind), p);
-      render(el, { device: device(id), screen, dark: false, framed: false, chrome: true, item: { ...item, files: [{ src: 'data:,', film: false }] }, account: L.account, caption: d.caption || d.name, counts: { ...L.counts, ...d.counts }, ago: L.ago, tiles: [], link: '' });
+      render(el, { device: device(id), screen, dark: false, framed: false, chrome: true, item: { ...item, files: [{ src: 'data:,', film: false }] }, account: L.account, caption: d.caption || d.name, counts: { ...L.counts, ...d.counts }, ago: L.ago, tiles: [], sticker: d.sticker });
       for (const j of judge(p, covered(el))) if (!out.some((o) => o.screen === screen && o.name === j.name)) out.push({ ...j, screen, on: id, at });
     }
     const p = lights.get(key(d, 'post')), c = p && cropped(p);
-    if (c?.cut && c.busy > 0.004) out.push({ screen: 'grid', on: 'iphone', says: 'The profile’s grid cuts something off at the sides.', at: 'On the profile' });
+    if (c?.side) out.push({ screen: 'grid', on: 'iphone', says: `The profile’s grid cuts into something ${c.side === 'both' ? 'on both sides' : `on the ${c.side}`}.`, at: 'On the profile' });
     if (turn !== looking) break;
     finds.set(d.id, out);
     await new Promise((r) => setTimeout(r, 0));

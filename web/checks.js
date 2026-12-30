@@ -41,12 +41,38 @@ export function judge(p, over) {
   return out;
 }
 
-/** The profile's grid shows 3 by 4: what of a wider picture is cut off left and right, and whether anything is there. */
+/**
+ * The profile's grid shows 3 by 4, so a wider picture loses a little left and right: { cut, side } with what is lost on each side (a share), and
+ * 'left', 'right' or 'both' when something is cut into there. What runs off the picture's own edge anyway (a ground, a line) is not missed; what
+ * stands inside the picture and reaches into the strip (a letter) is.
+ */
 export function cropped(p) {
-  const ratio = p.w / p.h, cut = ratio > 0.76 ? (1 - 0.75 / ratio) / 2 : 0;
-  if (cut < 0.004) return ratio < 0.74 ? { cut: 0, tall: true, busy: 0 } : { cut: 0, busy: 0 };
-  const l = part(p, { x: 0, y: 0, w: cut, h: 1 }), r = part(p, { x: 1 - cut, y: 0, w: cut, h: 1 });
-  return { cut, busy: Math.max(l.busy, r.busy) };
+  const { w, h, l } = p, ratio = w / h, cut = ratio > 0.76 ? (1 - 0.75 / ratio) / 2 : 0, n = Math.round(cut * w), hit = [0, 0];
+  if (n < 1) return { cut: 0, side: '', tall: ratio < 0.74 };
+  const stack = new Int32Array(w * h);
+  for (const lit of [true, false]) {                                                    // white on dark, then dark on white
+    const seen = new Uint8Array(w * h), start = (i) => (lit ? l[i] > 128 : l[i] < 128), on = (i) => !seen[i] && (lit ? l[i] > 48 : l[i] < 208);   // a thin line goes dim in places: it still hangs together
+    for (const right of [0, 1])
+      for (let y = 0; y < h; y++)
+        for (let k = 0; k < n; k++) {
+          const s = y * w + (right ? w - 1 - k : k);
+          if (seen[s] || !start(s)) continue;
+          let top = 0, edge = false, lost = 0, y0 = y, y1 = y;
+          const go = (i) => { seen[i] = 1; stack[top++] = i; };
+          go(s);
+          while (top) {
+            const i = stack[--top], x = i % w, r = (i / w) | 0;
+            if (x === 0 || r === 0 || x === w - 1 || r === h - 1) edge = true;
+            if (x < n || x >= w - n) { lost++; if (r < y0) y0 = r; if (r > y1) y1 = r; }
+            if (x > 0 && on(i - 1)) go(i - 1);
+            if (x < w - 1 && on(i + 1)) go(i + 1);
+            if (r > 0 && on(i - w)) go(i - w);
+            if (r < h - 1 && on(i + w)) go(i + w);
+          }
+          if (!edge && lost >= 6 && y1 - y0 >= 3) hit[right]++;
+        }
+  }
+  return { cut, side: hit[0] && hit[1] ? 'both' : hit[0] ? 'left' : hit[1] ? 'right' : '' };
 }
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);

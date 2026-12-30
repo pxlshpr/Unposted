@@ -18,7 +18,7 @@ export function media(item, alt = '') {
 
 /**
  * Draws a view into `el`.
- * o: { device, screen, dark, framed, chrome, item, tiles, account, caption, counts, ago, link, time }
+ * o: { device, screen, dark, framed, chrome, item, tiles, account, caption, counts, ago, sticker, time }
  * item: { w, h, files: [{ src, film }] } the picture as it is to be shown, bleed and all.
  */
 export function render(el, o) {
@@ -30,7 +30,7 @@ export function render(el, o) {
   const dark = o.dark || o.screen === 'story' || (o.screen !== 'home' && o.screen !== 'grid' && d.kind !== 'desktop');
   const html = draw(o.screen, {
     kind: d.kind, w: d.w, h: d.h, top: d.top, strip: d.strip, wide: d.wide, android: d.android, dark, media: m, time: o.time ?? '9:41',
-    account: o.account, caption: o.caption, counts: o.counts, ago: o.ago, link: o.link, parts: o.parts ?? 1,
+    account: o.account, caption: o.caption, counts: o.counts, ago: o.ago, sticker: o.sticker, parts: o.parts ?? 1,
     tiles: (o.tiles ?? []).map((t) => ({ ours: t.ours, html: `<img class="media" src="${safe(t.src)}" alt="" draggable="false">${t.many ? '' : ''}` })),
   });
   el.className = `device ${o.framed ? 'framed' : 'plain'} ${o.dark ? 'dark' : 'light'} ${d.cut === 'browser' ? 'browser' : ''} ${d.layout ?? ''} ${short ? 'short' : ''} ${d.android ? 'android-ui' : ''} ${o.chrome ? '' : 'bare'}`;

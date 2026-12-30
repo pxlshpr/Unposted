@@ -134,7 +134,7 @@ export function story(c) {
   <div class="who3" data-over="the name">${face(a, 32)}<b>${safe(a.name)}</b><span>${safe(c.ago.replace(/ (hour|minute|day)s? ago/, (_, u) => u[0]))}</span></div>
   <div class="tools" data-over="more and close">${icon('dots', 24)}${icon('close', 22)}</div></div>`;
   const reply = `<div class="reply" data-over="the message field"><span>${c.kind === 'desktop' || c.kind === 'tablet' ? `Reply to ${safe(a.name)}…` : 'Send message'}</span>${icon('heart', 27)}${icon('send', 27)}</div>`;
-  const pic = `<div class="pic" style="aspect-ratio:9 / 16">${c.media.html}${c.link ? `<span class="sticker" data-over="the link sticker">${icon('link', 15)}${safe(c.link)}</span>` : ''}${over}</div>`;
+  const pic = `<div class="pic" style="aspect-ratio:9 / 16">${c.media.html}${c.sticker?.text ? `<span class="sticker" data-over="the link sticker" style="left:${c.sticker.x * 100}%;top:${c.sticker.y * 100}%">${icon('link', 15)}${safe(c.sticker.text)}</span>` : ''}${over}</div>`;
   const beside = (i, cls) => `<div class="next ${cls}" style="${soft(i)}">${blurFace(i, 56, 'ring')}<b>${NAMES[i]}</b></div>`;
   if (c.kind === 'desktop') return `<div class="ig story desktop"><strong class="word">Instagram</strong>${icon('close', 30, 'shut')}<div class="row">${beside(3, 'l')}<div class="mid">${pic}${reply}</div>${beside(6, 'r')}</div></div>`;
   if (c.kind === 'tablet') return `<div class="ig story tablet">${status(c, true)}<div class="row">${beside(3, 'l')}<div class="mid">${pic}${reply}</div>${beside(6, 'r')}</div></div>`;
