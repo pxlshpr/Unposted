@@ -75,6 +75,7 @@ export function glide(box, cls, name = box.id, which = '.on') {
   let m = marks.get(name);
   if (!m) {
     const el = document.createElement('i');
+    el.dataset.keep = 1;
     m = { el, spring: new Spring((a) => { el.style.cssText = `transform:translate3d(${a.x}px,${a.y}px,0);width:${a.w}px;height:${a.h}px`; }) };
     marks.set(name, m);
   }

@@ -5,6 +5,7 @@ import { cropped, judge, light } from './checks.js';
 import { DEVICES, device, outside } from './devices.js';
 import { safe, SCREENS } from './instagram.js';
 import { glide, moves } from './move.js';
+import { patch } from './patch.js';
 import { format, parse } from './state.js';
 import { ahead, covered, still, View } from './view.js';
 
@@ -23,7 +24,7 @@ for (const [id, i] of [['compare', 'compare'], ['open', 'settings'], ['shut', 'c
 let L = { designs: [], pairs: [], account: {}, counts: {} }, S = parse(location.hash), dusk = false, full = false, first = true;
 const finds = new Map(), lights = new Map();
 // The two views. The first one is always there; the second comes out of it when both are looked at, and goes back into it.
-let one = new View($('a')), two = new View($('b')), apart = false;
+let one = new View($('a')), two = new View($('b')), apart = false, before = null;
 
 /* ---- What is there ---- */
 const find = (id) => L.designs.find((d) => d.id === id);
@@ -122,26 +123,32 @@ function draw(how = {}) {
   if (L.designs.length) {
     if (both) one.side ??= 'a';
     else { if (apart && two.side === side() && one.side !== side()) [one, two] = [two, one]; one.side = side(); }        // the one that is asked for stays, the other goes into it
-    show(one, find(S[one.side]), w, how);
-    if (both) {
-      two.side = one.side === 'a' ? 'b' : 'a';
-      if (!apart) { two.root.hidden = false; two.layers.length && two.out(one); }
-      show(two, find(S[two.side]), w, apart ? how : { plain: true });
-      if (!apart) two.out(one);
+    const there = !two.root.hidden;
+    if (both) two.side = one.side === 'a' ? 'b' : 'a';
+    if (both && !there && before) {                                                     // it begins as the first one was a moment ago, under it, and changes along with it
+      const to = S;
+      S = { ...S, ...before.as };
+      two.root.hidden = false;
+      show(two, find(S[two.side]), before.w, { plain: true });
+      S = to;
+      two.out(one);
     }
+    show(one, find(S[one.side]), w, how);
+    if (both) { two.root.hidden = false; show(two, find(S[two.side]), w, there ? how : {}); }
     one.root.hidden = false;
     one.root.style.zIndex = 2;
     two.root.style.zIndex = 1;
-    (both && one.side !== 'a' && innerWidth < 0 ? two : one).play();                    // one film at a time: the one that is looked at
+    one.play();                                                                         // one film at a time: the one that is looked at
     fit(both);
     apart = both;
+    before = { w, as: { screen: S.screen, on: S.on, dark: S.dark, frame: S.frame, chrome: S.chrome } };
   }
   const hash = format(S);
   if (hash !== location.hash) history.replaceState(null, '', hash || location.pathname + location.search);
 }
 
 function fit(both = apart, plain = false) {
-  const st = $('stage'), sw = st.clientWidth, sh = st.clientHeight, bare = full || S.on === 'own', small = innerWidth < 900;
+  const st = $('stage'), sheet = innerWidth < 900 && !full && $('panel').classList.contains('up') ? st.getBoundingClientRect().bottom - (innerHeight - $('panel').offsetHeight) : 0, sw = st.clientWidth, sh = st.clientHeight - Math.max(0, sheet), bare = full || S.on === 'own', small = innerWidth < 900;
   if (!one.dev) return;
   const out = outside(one.dev, one.framed), px = bare ? 0 : small ? 14 : 34, py = bare ? 0 : small ? 8 : 18, W = sw - px * 2, H = sh - py * 2, gap = small ? 12 : 56, most = small ? 1.4 : 1.15;
   const middle = (v, o, k) => v.place(v.dev, v.framed, k, Math.round((sw - o.w * k) / 2), Math.round((sh - o.h * k) / 2), plain);
@@ -153,7 +160,7 @@ function fit(both = apart, plain = false) {
     [two.dev, two.framed] = [one.dev, one.framed];
     middle(two, out, k);
     clearTimeout(two.leaving);
-    two.leaving = setTimeout(() => { if (!apart) { two.root.hidden = true; two.face = null; } }, moves() && !plain ? 560 : 0);
+    two.leaving = setTimeout(() => { if (!apart) two.root.hidden = true; }, moves() && !plain ? 560 : 0);
     return;
   }
   clearTimeout(two.leaving);
@@ -184,7 +191,10 @@ function soon() {
 /* ---- The bars around it ---- */
 function bars() {
   const d = now(), two = !!S.b;
-  $('name').textContent = d?.name ?? L.title;
+  if ($('name').textContent !== (d?.name ?? L.title)) {
+    $('name').textContent = d?.name ?? L.title;
+    if (moves() && !first) gsap.fromTo($('name'), { y: 9, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: 'power3.out', overwrite: true, clearProps: 'transform,opacity' });
+  }
   $('note').textContent = d?.note || (d ? `${kindOf() === 'story' ? 'Story' : kindOf() === 'reel' ? 'Reel' : d.post?.files.length > 1 ? `Post, ${d.post.files.length} pictures` : 'Post'}${d[kindOf()] ? `, ${Math.round(d[kindOf()].w)} × ${Math.round(d[kindOf()].h)}` : ''}` : '');
   $('ab').hidden = !two;
   if (two) {
@@ -262,31 +272,34 @@ const row = (act, name, says, on) => `<button class="row" role="switch" aria-che
 const seg = (act, list, at) => `<div class="seg" role="group">${list.map((x) => `<button data-act="${act}" data-v="${x.id}" class="${x.id === at ? 'on' : ''}" title="${x.says ?? ''}">${x.name}</button>`).join('')}</div>`;
 
 function panel() {
-  const d = now(), kind = kindOf(), b = d ? S.bleed[key(d)] ?? { room: 0, how: 'edge', x: 50, y: 50, to: '' } : null, film = d?.[kind]?.files.some((f) => f.film), f = finds.get(d?.id) ?? [], keep = $('inside').querySelector('.devices')?.scrollLeft;
+  const d = now(), kind = kindOf(), b = d ? S.bleed[key(d)] ?? { room: 0, how: 'edge', x: 50, y: 50, to: '' } : null, film = d?.[kind]?.files.some((f) => f.film), f = finds.get(d?.id) ?? [], fresh = !$('inside').firstElementChild;
   const what = kind === 'post' ? 'post' : kind;
-  $('inside').innerHTML = `
-  <section><h2>Device</h2><div class="devices">${[...DEVICES].map((x) => { const k = 62 / 1240, w = x.kind === 'desktop' ? 74 : Math.max(20, x.w * k * (x.kind === 'tablet' ? 0.95 : 1.12)), h = x.kind === 'desktop' ? 48 : Math.max(28, x.h * k * (x.kind === 'tablet' ? 0.95 : 1.12)); return `<button data-act="on" data-v="${x.id}" class="${x.id === S.on ? 'on' : ''}"><span class="shape"><i style="width:${w}px;height:${h}px;${x.fold === 'v' ? 'background:linear-gradient(90deg,transparent calc(50% - .75px),currentColor calc(50% - .75px) calc(50% + .75px),transparent calc(50% + .75px))' : x.fold ? 'background:linear-gradient(transparent calc(50% - .75px),currentColor calc(50% - .75px) calc(50% + .75px),transparent calc(50% + .75px))' : ''}"></i></span><span>${x.name}</span></button>`; }).join('')}</div>
+  patch($('inside'), `<section data-is="device"><h2>Device</h2><div class="devices">${[...DEVICES].map((x) => { const k = 62 / 1240, w = x.kind === 'desktop' ? 74 : Math.max(20, x.w * k * (x.kind === 'tablet' ? 0.95 : 1.12)), h = x.kind === 'desktop' ? 48 : Math.max(28, x.h * k * (x.kind === 'tablet' ? 0.95 : 1.12)); return `<button data-act="on" data-v="${x.id}" class="${x.id === S.on ? 'on' : ''}"><span class="shape"><i style="width:${w}px;height:${h}px;${x.fold === 'v' ? 'background:linear-gradient(90deg,transparent calc(50% - .75px),currentColor calc(50% - .75px) calc(50% + .75px),transparent calc(50% + .75px))' : x.fold ? 'background:linear-gradient(transparent calc(50% - .75px),currentColor calc(50% - .75px) calc(50% + .75px),transparent calc(50% + .75px))' : ''}"></i></span><span>${x.name}</span></button>`; }).join('')}</div>
   ${row('frame', 'The device around it', 'Off: only its screen', S.frame)}${row('chrome', 'Instagram’s screen', 'Off: only the picture, where it stands', S.chrome)}
   <div class="row"><span>Instagram in${dusk ? '<small>Something on this device darkens pages. Turn it off for this page to see Light as it is.</small>' : ''}</span>${seg('dark', [{ id: 'light', name: 'Light' }, { id: 'dark', name: 'Dark' }], dark() ? 'dark' : 'light')}</div>
   ${row('marks', 'What gets covered', 'Marks where Instagram’s buttons and words stand on the picture', S.marks)}</section>
-  ${f.length ? `<section><h2>To look at in “${safe(d.name)}”</h2><ul class="finds">${f.map((x, i) => `<li><button data-act="find" data-v="${i}"><span>${safe(x.says)}<small>${safe(x.at)}</small></span></button></li>`).join('')}</ul></section>` : ''}
-  ${d && d[kind] && !film ? `<section><h2>Bleed <span>${safe(d.name)}, ${what}</span></h2><p class="quiet">Carries the picture’s own edge outward, so what is in it sits further in.</p>
+  ${f.length ? `<section data-is="finds"><h2>To look at in “${safe(d.name)}”</h2><ul class="finds">${f.map((x, i) => `<li><button data-act="find" data-v="${i}"><span>${safe(x.says)}<small>${safe(x.at)}</small></span></button></li>`).join('')}</ul></section>` : ''}
+  ${d && d[kind] && !film ? `<section data-is="bleed"><h2>Bleed <span>${safe(d.name)}, ${what}</span></h2><p class="quiet">Carries the picture’s own edge outward, so what is in it sits further in.</p>
   <div class="slide"><input type="range" min="0" max="25" step="1" value="${b.room}" style="--at:${b.room * 4}%" aria-label="Room at the edge" data-act="room"><output>${b.room} %</output></div>
   <div class="two">${seg('how', HOWS, b.how)}<div class="lean" role="group" aria-label="Where it leans to">${[0, 50, 100].map((y) => [0, 50, 100].map((x) => `<button data-act="lean" data-v="${x}:${y}" class="${b.x === x && b.y === y ? 'on' : ''}" aria-label="${['Left', 'Middle', 'Right'][x / 50]}, ${['top', 'middle', 'foot'][y / 50]}"></button>`).join('')).join('')}</div></div>
   <div class="two">${seg('to', SHAPES.map((s) => ({ id: s.id, name: s.name })), b.to ?? '')}</div>
   <button class="wide" data-act="save">Save this picture</button></section>` : ''}
-  ${L.pairs.length ? `<section><h2>Put side by side</h2><ul class="finds">${L.pairs.map((p, i) => `<li><button data-act="pair" data-v="${i}"><span>${safe(find(p.a).name)} or ${safe(find(p.b).name)}?<small>${safe(p.why ?? '')}</small></span></button></li>`).join('')}</ul></section>` : ''}
-  <section>${S.picks.length ? `<h2>Picked</h2><p>${S.picks.map((p) => safe(find(p).name)).join(', ')}</p><button class="wide" data-act="copy-picks">Copy my picks</button>` : ''}
-  <button class="wide" data-act="copy-link">Copy a link to this view</button></section>`;
-  if (keep != null) $('inside').querySelector('.devices').scrollLeft = keep;
-  else requestAnimationFrame(() => { const s = $('inside').querySelector('.devices'), on = s?.querySelector('.on'); if (on) s.scrollLeft = on.offsetLeft - s.clientWidth / 2 + 41; });
+  ${L.pairs.length ? `<section data-is="pairs"><h2>Put side by side</h2><ul class="finds">${L.pairs.map((p, i) => `<li><button data-act="pair" data-v="${i}"><span>${safe(find(p.a).name)} or ${safe(find(p.b).name)}?<small>${safe(p.why ?? '')}</small></span></button></li>`).join('')}</ul></section>` : ''}
+  <section data-is="picks">${S.picks.length ? `<h2>Picked</h2><p>${S.picks.map((p) => safe(find(p).name)).join(', ')}</p><button class="wide" data-act="copy-picks">Copy my picks</button>` : ''}
+  <button class="wide" data-act="copy-link">Copy a link to this view</button></section>`);
+  for (const [i, g] of [...$('inside').querySelectorAll('.seg')].entries()) glide(g, 'at-pill', `seg ${g.firstElementChild?.nextElementSibling?.dataset.act ?? i}`);
+  const rail = $('inside').querySelector('.devices'), on = rail.querySelector('.on');
+  glide(rail, 'at-device', 'devices');
+  if (on && (fresh || on.offsetLeft < rail.scrollLeft || on.offsetLeft + on.offsetWidth > rail.scrollLeft + rail.clientWidth)) rail.scrollTo({ left: on.offsetLeft - rail.clientWidth / 2 + 41, behavior: fresh || !moves() ? 'auto' : 'smooth' });
 }
 
+/** The settings. On a phone they come up as a sheet, and what stands on the stage makes room for it: what is changed there has to be seen. */
 function up(on) {
   $('panel').classList.toggle('up', on);
-  $('veil').classList.toggle('up', on);
+  document.body.classList.toggle('sheet', on);
   $('open').setAttribute('aria-expanded', on);
   if (on) panel();
+  fit();
 }
 
 /* ---- What gets covered, looked at for every post while nothing else goes on ---- */
@@ -404,9 +417,8 @@ $('ab').addEventListener('click', (e) => { const b = e.target.closest('[data-sid
 $('chip').addEventListener('click', () => { const f = finds.get(now().id); if (f.length === 1) ACT.find(0); else up(true); });
 $('star').addEventListener('click', pick);
 $('compare').addEventListener('click', compare);
-$('open').addEventListener('click', () => up(true));
+$('open').addEventListener('click', () => up(!$('panel').classList.contains('up')));
 $('shut').addEventListener('click', () => up(false));
-$('veil').addEventListener('click', () => up(false));
 $('full').addEventListener('click', () => whole(true));
 $('back').addEventListener('click', () => whole(false));
 
@@ -446,7 +458,7 @@ const away = (e) => {
 let gone = 0;                                                                          // when a push ended: the click that follows it isn't a tap
 stage.addEventListener('pointerup', away);
 stage.addEventListener('pointercancel', away);
-stage.addEventListener('click', (e) => { if (e.timeStamp - gone > 80 && S.b && S.side !== 'both') flip(); });
+stage.addEventListener('click', (e) => { if (e.timeStamp - gone > 80 && S.b && S.side !== 'both') flip(); else if (document.body.classList.contains('sheet') && !e.target.closest('.slot')) up(false); });
 
 addEventListener('keydown', (e) => {
   if (e.target.matches('input') || e.metaKey || e.ctrlKey || e.altKey) return;

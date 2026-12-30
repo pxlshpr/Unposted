@@ -94,10 +94,11 @@ function parts(ig, hero) {
 /* ---- The picture that is shown: one, several to swipe through, or a film. Each is made once and kept for a while ---- */
 const KEEP = 14, kept = new Map();
 
-/** f: { id, files: [{ src, film }], alt, bleed }. The element, and `ready`: when it can be seen. A picture with a bleed is drawn, so that it can change under a thumb. */
-function media(f) {
+/** f: { id, files: [{ src, film }], alt, bleed }, by: the view it is for. The element, and `ready`: when it can be seen. A picture with a bleed is drawn, so that it can change under a thumb. */
+function media(f, by) {
   const id = f.bleed ? `${f.id}|bleed` : f.id;
   let m = kept.get(id);
+  if (by && m?.by?.m.contains(m.el) && m.by !== by) { if (m.by.root.hidden) m.by.face = null; else m = null; }   // from a view nobody sees it can be taken; two that show the same have one each
   if (m) kept.delete(id);
   else {
     const one = (x) => {
@@ -110,6 +111,7 @@ function media(f) {
     const first = e.classList.contains('swipe') ? e.firstElementChild : e, i = first.of ?? (first.tagName === 'IMG' ? first : null);
     m = { el: e, now: !i, ready: i ? i.decode().catch(() => {}).then(() => { m.now = true; }) : Promise.resolve() };
   }
+  if (by) m.by = by;
   kept.set(id, m);                                                                    // the last used comes last
   for (const [id, x] of kept) if (kept.size > KEEP && !x.el.isConnected) kept.delete(id);
   return m;
@@ -182,7 +184,7 @@ export class View {
     at(p.foldv, a.x + a.w / 2 - 20 * k, a.y, 40 * k, a.h).opacity = there(a.foldv);
     at(p.foldh, a.x, a.y + a.h / 2 - 20 * k, a.w, 40 * k).opacity = there(a.foldh);
     // While it unfolds the light goes over it, as over the pages of a book.
-    const v = Math.min(1, Math.max(0, a.foldv)), h = Math.min(1, Math.max(0, a.foldh)), turn = Math.sin(Math.PI * Math.max(v, h) * (v > h ? 1 : 1)), leaf = at(p.leaf, a.x, a.y, a.w, a.h);
+    const v = Math.min(1, Math.max(0, a.foldv)), h = Math.min(1, Math.max(0, a.foldh)), turn = Math.sin(Math.PI * Math.max(v, h)), leaf = at(p.leaf, a.x, a.y, a.w, a.h);
     leaf.borderRadius = px(a.r);
     leaf.opacity = there(turn * 0.8);
     p.leaf.classList.toggle('h', h > v);
@@ -233,11 +235,11 @@ export class View {
       const [n, svg] = now[i], from = named.get(p.k) ?? alike.get(p.html)?.shift(), m = svg ?? n;
       if (p.k !== 'status' && under(n, lids[1])) return void gsap.fromTo(p.el, { opacity: 0 }, { opacity: 0, duration: LAST, clearProps: 'opacity' });   // scrolled up under the clock: not to be seen on the way either
       if (from && from.at.w && (p.k === 'status' || !under(from.at, lid))) {
-        const size = TEXT.has(p.k) ? (was.scale * from.size) / k : from.at.h / m.h, sx = STRETCH.has(p.k) ? from.at.w / m.w : size, kept = same && (from.html === p.html || (p.k === 'status' && !!lid));
+        const size = TEXT.has(p.k) ? (was.scale * from.size) / k : from.at.h / m.h, sx = STRETCH.has(p.k) ? from.at.w / m.w : size, stays = same && (from.html === p.html || (p.k === 'status' && !!lid));
         const x = (from.at.x - n.x - sx * (m.x - n.x)) / k, y = (from.at.y - n.y - size * (m.y - n.y)) / k;
-        if (kept) { from.el.style.visibility = 'hidden'; if (from.on > 0.99 && Math.hypot(x, y) * k < 0.7 && Math.abs(size - 1) < 0.01) return; } else if (!(p.k === 'status' && lid)) gsap.to(from.el, { opacity: 0, duration: 0.12, ease: 'none' });
+        if (stays) { from.el.style.visibility = 'hidden'; if (from.on > 0.99 && Math.hypot(x, y) * k < 0.7 && Math.abs(size - 1) < 0.01) return; } else if (!(p.k === 'status' && lid)) gsap.to(from.el, { opacity: 0, duration: 0.12, ease: 'none' });
         gsap.fromTo(p.el, { x, y, scaleX: sx, scaleY: size, transformOrigin: '0 0' }, { x: 0, y: 0, scaleX: 1, scaleY: 1, duration: LAST, ease: settle, clearProps: 'transform,transformOrigin' });
-        if (!kept || from.on < 0.99) gsap.fromTo(p.el, { opacity: kept ? from.on : 0 }, { opacity: 1, duration: 0.18, ease: 'none', clearProps: 'opacity' });
+        if (!stays || from.on < 0.99) gsap.fromTo(p.el, { opacity: stays ? from.on : 0 }, { opacity: 1, duration: 0.18, ease: 'none', clearProps: 'opacity' });
       } else {
         const c = [n.x + n.w / 2, n.y + n.h / 2], far = mid ? Math.min(1, Math.hypot(c[0] - mid[0], c[1] - mid[1]) / reach) : 0.3, dy = mid ? Math.sign(mid[1] - c[1]) * 14 : 10;
         gsap.fromTo(p.el, { y: dy }, { y: 0, duration: LAST, delay: far * 0.14, ease: settle, clearProps: 'transform' });
@@ -318,7 +320,7 @@ export class View {
   #look(face, how) {
     const was = this.face;
     if (was?.id === face.id) return was.bleed || face.bleed ? this.#pour(face, how) : void (this.face = face);
-    const m = media(face), old = this.m.firstElementChild, turn = (this.turn = (this.turn ?? 0) + 1);
+    const m = media(face, this), old = this.m.firstElementChild, turn = (this.turn = (this.turn ?? 0) + 1);
     if (!m.now && !how.waited && was) return void m.ready.then(() => { if (turn === this.turn) this.#look(face, { ...how, waited: true }); });   // the one before stays until this one can be seen
     const at = this.#at(), alike = !!was && !was.bleed && !face.bleed && was.files[at]?.src === face.files[0]?.src;
     const change = !how.plain && moves() && !alike && this.layer.hero && old ? this.#before(how) : null;
@@ -353,7 +355,7 @@ export class View {
   #pour(face, how) {
     const was = this.face, none = { room: 0, how: 'edge', x: 50, y: 50 }, from = this.bled ?? { ...(was.bleed ?? none), ratio: was.ratio, mix: 1 }, to = { ...(face.bleed ?? none), ratio: face.ratio };
     if (this.bled && ['room', 'x', 'y', 'how', 'ratio'].every((k) => (this.aim ?? from)[k] === to[k])) return void (this.face = face);
-    const e = media({ ...face, bleed: to }).el, at = this.#at(), end = () => { this.aim = null; if (!this.face.bleed && this.bled) { this.bled = null; this.#swap(media(this.face).el); } };
+    const e = media({ ...face, bleed: to }, this).el, at = this.#at(), end = () => { this.aim = null; if (!this.face.bleed && this.bled) { this.bled = null; this.#swap(media(this.face, this).el); } };
     gsapless(from);
     if (from.how !== to.how && from.room + to.room > 0) { from.was = from.how; from.mix = 0; }
     from.how = to.how;
@@ -373,7 +375,7 @@ export class View {
 
   /** Gets the next one ready to be pulled in. False when it can't be seen yet. */
   peek(face, way) {
-    const m = media(face);
+    const m = media(face, this);
     if (!moves() || !m.now || !this.layer.hero || this.face.id === face.id) return false;
     this.back = { face: this.face, el: this.m.firstElementChild, bled: this.bled, at: this.#at() };
     gsapless(this.pixels);
