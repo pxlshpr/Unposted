@@ -146,7 +146,7 @@ function draw(how = {}) {
 function fit(both = apart, plain = false) {
   const st = $('stage'), sheet = innerWidth < 900 && !full && $('panel').classList.contains('up') ? st.getBoundingClientRect().bottom - (innerHeight - $('panel').offsetHeight - 24) : 0, sw = st.clientWidth, sh = st.clientHeight - Math.max(0, sheet), bare = full || S.on === 'own', small = innerWidth < 900;
   if (!one.dev) return;
-  const out = outside(one.dev, one.framed), px = bare ? 0 : small ? 14 : 34, py = bare ? 0 : small ? 8 : 18, W = sw - px * 2, H = sh - py * 2, gap = small ? 12 : 56, most = small ? 1.4 : 1.15;
+  const out = outside(one.dev, one.framed), px = bare ? 0 : small ? 14 : 50, py = bare ? 0 : small ? 8 : 18, W = sw - px * 2, H = sh - py * 2, gap = small ? 12 : 56, most = small ? 1.4 : 1.15;
   const middle = (v, o, k) => v.place(v.dev, v.framed, k, Math.round((sw - o.w * k) / 2), Math.round((sh - o.h * k) / 2), plain);
   if (!both) {
     const k = Math.min(W / out.w, H / out.h, most);
@@ -297,7 +297,7 @@ function panel() {
   <div class="two">${seg('how', HOWS, b.how)}<div class="lean" role="group" aria-label="Where it leans to">${[0, 50, 100].map((y) => [0, 50, 100].map((x) => `<button data-act="lean" data-v="${x}:${y}" class="${b.x === x && b.y === y ? 'on' : ''}" aria-label="${['Left', 'Middle', 'Right'][x / 50]}, ${['top', 'middle', 'foot'][y / 50]}"></button>`).join('')).join('')}</div></div>
   <div class="two">${seg('to', SHAPES.map((s) => ({ id: s.id, name: s.name })), b.to ?? '')}</div>
   <button class="go" data-act="save">${icon('save')}Save this picture</button></section>` : ''}
-  ${L.pairs.length ? `<section data-is="pairs"><h2>Put side by side</h2><ul class="finds">${L.pairs.map((p, i) => `<li><button data-act="pair" data-v="${i}"><span>${safe(find(p.a).name)} or ${safe(find(p.b).name)}?<small>${safe(p.why ?? '')}</small></span></button></li>`).join('')}</ul></section>` : ''}
+  ${L.pairs.length ? `<section data-is="pairs"><h2>Put side by side</h2><ul class="finds pairs">${L.pairs.map((p, i) => `<li><button data-act="pair" data-v="${i}"><span>${safe(find(p.a).name)} or ${safe(find(p.b).name)}?<small>${safe(p.why ?? '')}</small></span></button></li>`).join('')}</ul></section>` : ''}
   <section data-is="picks">${S.picks.length ? `<h2>Picked</h2><p>${S.picks.map((p) => safe(find(p).name)).join(', ')}</p><button class="go second" data-act="copy-picks">Copy my picks</button>` : ''}
   <button class="go second" data-act="copy-link">Copy a link to this view</button></section>`);
   for (const [i, g] of [...$('inside').querySelectorAll('.seg')].entries()) glide(g, 'at-pill', `seg ${g.firstElementChild?.nextElementSibling?.dataset.act ?? i}`);

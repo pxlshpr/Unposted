@@ -62,6 +62,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .ab [data-side="b"] i, .thumb .tag.b { background: var(--orange); }
 .ab button.on, .seg button.on { color: var(--ground); }
 .at-pill { border-radius: 10px; background: var(--ink); }
+.dusk .at-pill { box-shadow: 0 0 0 2px currentColor; }                                  /* an extension that darkens pages takes a light ground away, and leaves lines */
 
 .at-line, .at-pill, .at-ring, .at-ship, .at-device { position: absolute; left: 0; top: 0; pointer-events: none; }
 .screens, .ab, .strip-of, .devices, .seg { position: relative; }
@@ -78,7 +79,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .screens { display: flex; gap: 0; padding: 2px 8px 0; justify-content: center; }
 .screens button { position: relative; height: 40px; padding: 0 12px; font-size: 23px; line-height: 1; color: var(--soft); transition: color .16s; }
 .screens button.on { color: var(--ink); }
-.at-line::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 4px; background: var(--ink); }
+.at-line::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 4px; background: currentColor; }
 
 /* Every little picture has its size from here and not from the picture in it: Safari takes a picture's own width for the button's, and the second one would start a screen further on. */
 .strip-of { --tall: 64px; --above: 30px; display: flex; justify-content: safe center; gap: 11px; padding: var(--above) 18px calc(13px + var(--foot-room)); overflow: auto hidden; scrollbar-width: none; scroll-padding: 0 18px; }
@@ -87,7 +88,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .thumb { position: relative; flex: none; display: block; text-align: left; }
 .thumb .shot { position: relative; display: block; height: var(--tall); width: calc(var(--tall) * var(--ratio, .8)); overflow: hidden; background: var(--well); clip-path: var(--pix); }
 .thumb .shot img, .thumb .shot video { position: absolute; inset: 0; display: block; height: 100%; width: 100%; object-fit: cover; }
-.at-ring::before, .at-ring::after { content: ""; position: absolute; inset: -6px; background: var(--ink); clip-path: var(--pix); }
+.at-ring::before, .at-ring::after { content: ""; position: absolute; inset: -6px; background: currentColor; clip-path: var(--pix); }
 .at-ring::after { inset: -3px; background: var(--ground); }
 .at-ship { z-index: 2; }
 .at-ship img { position: absolute; left: 50%; top: -28px; width: 30px; height: 32px; margin-left: -15px; image-rendering: pixelated; rotate: var(--tilt, 0deg); transform-origin: 50% 80%; animation: hover 1.6s steps(3) infinite alternate; }
@@ -164,6 +165,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .finds li:first-child { border-top: 0; }
 .finds button { display: flex; gap: 12px; width: 100%; padding: 11px 0; text-align: left; font-size: 16px; line-height: 21px; font-weight: 500; }
 .finds button::before { width: 12px; height: 12px; margin-top: 5px; border-radius: 3px; }
+.finds.pairs button::before { width: 24px; background: linear-gradient(90deg, var(--purple) 50%, var(--orange) 0); }
 .finds small { display: block; color: var(--soft); font-size: 14px; line-height: 18px; font-weight: 400; }
 .toast { position: fixed; z-index: 40; left: 50%; bottom: calc(158px + var(--foot-room)); transform: translate(-50%, 16px); opacity: 0; pointer-events: none; width: max-content; max-width: calc(100vw - 40px); padding: 12px 16px; border-radius: 12px; background: var(--ink); color: var(--ground); font-weight: 500; text-align: center; transition: opacity .2s, transform .25s; }
 .toast.up { opacity: 1; transform: translate(-50%, 0); }

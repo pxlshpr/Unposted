@@ -129,7 +129,7 @@ export class View {
       hair: el('i', 'hair'), bar: el('div', 'win', `<i></i><i></i><i></i><span>${icon('back', 13)}</span>`), rim: el('i', 'rim'), press: el('i', 'press'), cut: el('i', 'cut', '<b>instagram.com</b>'),
     });
     this.root = root;
-    root.replaceChildren(P.shade, P.desk, ...P.keys, P.screen, P.leaf, P.foldv, P.foldh, P.hair, P.bar, P.rim, P.press, P.cut);
+    root.replaceChildren(P.shade, P.desk, ...P.keys, P.rim, P.screen, P.leaf, P.foldv, P.foldh, P.hair, P.bar, P.press, P.cut);
     this.flight = el('div', 'flight', '<div class="m"></div><canvas class="px" style="display:none"></canvas>');
     this.m = this.flight.firstElementChild;
     this.pixels = new Pixels(this.flight.lastElementChild);
@@ -156,9 +156,7 @@ export class View {
     const X = a.x - a.left, Y = a.y - a.top, W = a.w + a.left + a.right, H = a.h + a.top + a.foot, k = a.k, there = (n) => String(Math.min(1, Math.max(0, n)).toFixed(3));
     at(p.screen, a.x, a.y, a.w, a.h).borderRadius = px(a.r);
     for (const l of this.layers) l.el.style.transform = `scale(${a.w / l.w})`;
-    // the rim is a line as thick as the body, a hair over the screen's edge so that nothing shines through
-    const rim = at(p.rim, X, Y, W, H);
-    rim.borderWidth = `${px(a.top + 0.4)} ${px(a.right + 0.4)} ${px(a.foot + 0.4)} ${px(a.left + 0.4)}`;
+    const rim = at(p.rim, X, Y, W, H);                                                  // the body lies under the screen, so nothing shines through at its corners
     rim.borderRadius = px(a.R);
     rim.opacity = there(a.body * 4);
     rim.setProperty('--k', k.toFixed(4));

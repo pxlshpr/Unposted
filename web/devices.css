@@ -5,7 +5,7 @@
 .layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .slot > .shade { width: 200px; height: 200px; border-radius: 34px; transform-origin: 0 0; box-shadow: 0 9px 20px -6px rgba(0, 0, 0, .34), 0 3px 8px rgba(0, 0, 0, .12); }
 .slot > .hair { box-shadow: 0 0 0 1px rgba(128, 130, 136, .3); }
-.slot > .rim { --line: var(--k, .6); border: 0 solid #050506; box-shadow: 0 0 0 calc(1.5px * var(--line)) #77787c, 0 0 0 calc(2.6px * var(--line)) #2a2b2e; }
+.slot > .rim { --line: var(--k, .6); background: #050506; box-shadow: 0 0 0 calc(1.5px * var(--line)) #77787c, 0 0 0 calc(2.6px * var(--line)) #2a2b2e; }
 .slot > .key { background: linear-gradient(90deg, #6d6e73, #2d2e31); border-radius: 2px 0 0 2px; }
 .slot > .key.r { background: linear-gradient(270deg, #6d6e73, #2d2e31); border-radius: 0 2px 2px 0; }
 .slot > .cut { overflow: hidden; display: grid; place-items: center; color: #55585d; }
