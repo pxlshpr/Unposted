@@ -69,20 +69,25 @@ export class Spring {
 /* ---- What is chosen in a row of buttons: one mark that goes from the last one to the next ---- */
 const marks = new Map();
 
-/** `box` holds buttons, one with .on. A mark of the class `cls` lies under it, coming from where it lay the last time, also when the row has been written anew. */
-export function glide(box, cls, name = box.id, which = '.on') {
+/**
+ * `box` holds buttons, one with .on (or `which`). A mark of the class `cls` lies with it, coming from where it lay the last time, also when the row has been
+ * written anew. `more`: { html, draw(el, at, speed) }, for a mark that is more than a shape. Returns { el, spring }, or null when there is nothing to mark.
+ */
+export function glide(box, cls, name = box.id, which = '.on', more = {}) {
   const on = box.querySelector(which);
   let m = marks.get(name);
   if (!m) {
     const el = document.createElement('i');
     el.dataset.keep = 1;
-    m = { el, spring: new Spring((a) => { el.style.cssText = `transform:translate3d(${a.x}px,${a.y}px,0);width:${a.w}px;height:${a.h}px`; }) };
+    el.innerHTML = more.html ?? '';
+    m = { el, spring: new Spring((a) => { el.style.cssText = `transform:translate3d(${a.x}px,${a.y}px,0);width:${a.w}px;height:${a.h}px`; more.draw?.(el, a, m.spring.speed); }) };
     marks.set(name, m);
   }
-  if (!on || !on.offsetWidth) { m.el.remove(); m.spring.at = {}; return; }
+  if (!on || !on.offsetWidth) { m.el.remove(); m.spring.at = {}; return null; }
   const to = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight }, there = m.el.isConnected || 'x' in m.spring.at;
   m.el.className = cls;
   if (m.el.parentElement !== box) box.prepend(m.el);
   if (there && moves()) { if (['x', 'y', 'w', 'h'].some((k) => to[k] !== m.spring.to?.[k])) m.spring.go(to); else m.spring.draw(m.spring.at); }
   else m.spring.set(to);
+  return m;
 }

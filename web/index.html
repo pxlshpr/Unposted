@@ -4,41 +4,45 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F3EFFC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#170C2B" media="(prefers-color-scheme: dark)">
 <title>Unposted</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/handjet.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="instagram.css">
 <link rel="stylesheet" href="devices.css">
 <i id="probe" style="background:#fff"></i><i id="probe2"></i>
 
 <header class="top">
-  <div class="names"><b id="name"></b><small id="note"></small><button id="chip" hidden></button></div>
-  <button class="round" id="star" aria-label="Pick this one" aria-pressed="false"></button>
-  <button class="round" id="compare" aria-label="Compare two" aria-pressed="false"></button>
-  <button class="round" id="full" aria-label="Fill the screen"></button>
-  <button class="round" id="open" aria-label="Settings" aria-expanded="false"></button>
+  <span class="brand" id="brand"></span>
+  <div class="names"><b id="name" dir="auto"></b><small id="note" dir="auto"></small><button id="chip" hidden></button></div>
+  <button class="knob" id="star" aria-label="Pick this one" aria-pressed="false"></button>
+  <button class="knob" id="compare" aria-label="Compare two" aria-pressed="false"></button>
+  <button class="knob" id="full" aria-label="Fill the screen"></button>
+  <button class="knob" id="open" aria-label="Settings" aria-expanded="false"></button>
 </header>
 
 <div class="ab" id="ab" role="group" aria-label="Which of the two" hidden>
-  <button data-side="a"><i>A</i><span id="nameA"></span></button>
-  <button data-side="b"><i>B</i><span id="nameB"></span></button>
+  <button data-side="a"><i>A</i><span id="nameA" dir="auto"></span></button>
+  <button data-side="b"><i>B</i><span id="nameB" dir="auto"></span></button>
   <button data-side="both"><span>Both</span></button>
 </div>
 
 <main class="stage" id="stage">
   <div class="slot" id="a"></div>
   <div class="slot" id="b" hidden></div>
-  <p class="empty" id="empty" hidden></p>
+  <div class="empty" id="empty" hidden></div>
 </main>
 
 <nav class="screens" id="screens" aria-label="Where it is seen"></nav>
 <nav class="strip-of" id="strip" aria-label="The posts"></nav>
 
 <aside class="panel" id="panel" aria-label="Settings">
-  <header><b>How it is shown</b><button class="round" id="shut" aria-label="Close"></button></header>
+  <header id="grip"><b>How it’s shown</b><button class="knob" id="shut" aria-label="Close"></button></header>
   <div class="inside" id="inside"></div>
 </aside>
-<button class="round" id="back" aria-label="Back to the tool" hidden></button>
+<button class="knob" id="back" aria-label="Back to the tool" hidden></button>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="gsap.js"></script>

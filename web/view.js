@@ -78,6 +78,7 @@ function around(e) {
 
 /* ---- The parts of a layer that move by themselves: the smallest things that have a name (data-k), and whatever holds none ---- */
 const TEXT = new Set(['name', 'cap']), STRETCH = new Set(['glass']);
+const glassOf = (e) => { const c = getComputedStyle(e), f = c.backdropFilter ?? c.webkitBackdropFilter; return { backgroundColor: c.backgroundColor, webkitBackdropFilter: !f || f === 'none' ? 'blur(0px) saturate(1)' : f }; };
 
 function parts(ig, hero) {
   const all = [], into = (e) => {
@@ -192,7 +193,7 @@ export class View {
 
   /* ---- What is on it ---- */
 
-  /** o: what scene() takes, and `face`, the picture. how: { way, from }, where the next picture's pixels come from; { plain }, all at once. */
+  /** o: what scene() takes, and `face`, the picture. how: { way } or { ship }, where the next picture's pixels come from; { plain }, all at once. */
   show(o, how = {}) {
     const { face, ...rest } = o, sig = JSON.stringify(rest), plain = how.plain || !moves() || !this.layers.length;
     this.dark = !!o.dark;
@@ -208,7 +209,7 @@ export class View {
     const d = o.device, s = scene(o), e = el('div', s.cls, s.html), ig = e.firstElementChild, old = this.layer, place = `${o.screen}|${d.id}|${d.w}x${d.h}`;
     const ground = el('i', 'ground'), hero = e.querySelector('[data-hero]'), y = old?.place === place ? old.el.querySelector('.scroll')?.scrollTop : null;
     // where everything is at this moment, also in the middle of a movement
-    const was = old && !plain ? { scale: this.scale, parts: old.parts.map((p) => ({ ...p, at: box(p.by), on: Number(p.el.style.opacity || 1), size: (gsap.getProperty(p.el, 'scaleY') || 1) })), hero: old.hero && { ...box(this.flight), r: this.win.r * this.scale }, tone: old.tone } : null;
+    const was = old && !plain ? { scale: this.scale, parts: old.parts.map((p) => ({ ...p, at: box(p.by), on: Number(p.el.style.opacity || 1), size: (gsap.getProperty(p.el, 'scaleY') || 1), look: p.k === 'glass' ? glassOf(p.el) : null })), hero: old.hero && { ...box(this.flight), r: this.win.r * this.scale }, tone: old.tone } : null;
     ig.prepend(ground);
     e.style.cssText = `width:${d.w}px;height:${d.h}px;${s.vars}`;
     if ('w' in this.body.at) e.style.transform = `scale(${this.body.at.w / d.w})`;
@@ -235,8 +236,9 @@ export class View {
       const [n, svg] = now[i], from = named.get(p.k) ?? alike.get(p.html)?.shift(), m = svg ?? n;
       if (p.k !== 'status' && under(n, lids[1])) return void gsap.fromTo(p.el, { opacity: 0 }, { opacity: 0, duration: LAST, clearProps: 'opacity' });   // scrolled up under the clock: not to be seen on the way either
       if (from && from.at.w && (p.k === 'status' || !under(from.at, lid))) {
-        const size = TEXT.has(p.k) ? (was.scale * from.size) / k : from.at.h / m.h, sx = STRETCH.has(p.k) ? from.at.w / m.w : size, stays = same && (from.html === p.html || (p.k === 'status' && !!lid));
+        const size = TEXT.has(p.k) ? (was.scale * from.size) / k : from.at.h / m.h, sx = STRETCH.has(p.k) ? from.at.w / m.w : size, stays = same && (from.html === p.html || (p.k === 'status' && !!lid) || p.k === 'glass' || p.k.startsWith('tab-'));
         const x = (from.at.x - n.x - sx * (m.x - n.x)) / k, y = (from.at.y - n.y - size * (m.y - n.y)) / k;
+        if (stays && from.look) gsap.fromTo(p.el, from.look, { ...glassOf(p.el), duration: 0.3, ease: 'none', clearProps: 'backgroundColor,webkitBackdropFilter' });
         if (stays) { from.el.style.visibility = 'hidden'; if (from.on > 0.99 && Math.hypot(x, y) * k < 0.7 && Math.abs(size - 1) < 0.01) return; } else if (!(p.k === 'status' && lid)) gsap.to(from.el, { opacity: 0, duration: 0.12, ease: 'none' });
         gsap.fromTo(p.el, { x, y, scaleX: sx, scaleY: size, transformOrigin: '0 0' }, { x: 0, y: 0, scaleX: 1, scaleY: 1, duration: LAST, ease: settle, clearProps: 'transform,transformOrigin' });
         if (!stays || from.on < 0.99) gsap.fromTo(p.el, { opacity: stays ? from.on : 0 }, { opacity: 1, duration: 0.18, ease: 'none', clearProps: 'opacity' });
@@ -323,22 +325,40 @@ export class View {
     const m = media(face, this), old = this.m.firstElementChild, turn = (this.turn = (this.turn ?? 0) + 1);
     if (!m.now && !how.waited && was) return void m.ready.then(() => { if (turn === this.turn) this.#look(face, { ...how, waited: true }); });   // the one before stays until this one can be seen
     const at = this.#at(), alike = !!was && !was.bleed && !face.bleed && was.files[at]?.src === face.files[0]?.src;
-    const change = !how.plain && moves() && !alike && this.layer.hero && old ? this.#before(how) : null;
+    const change = !how.plain && moves() && !alike && this.layer.hero && old ? this.#before(how) : null, last = how.last ?? (how.ship ? 0.72 : 0.56);
     this.#put(face, m.el);
     this.bled = face.bleed ? { ...face.bleed, ratio: face.ratio, mix: 1 } : null;
     if (this.layer.hero) this.#fill();
     this.#dots();
     gsapless(this.pixels);
     if (!change) return this.pixels.stop();
-    this.pixels.start({ ...change, tint: this.#tint(face, m.el, change.old) });
+    this.pixels.start({ ...change, last, tint: this.#tint(face, m.el, change.old) });
     this.pixels.draw(0, this.win.w, this.win.h);
-    this.#run(1, how.last ?? 0.56, () => this.pixels.stop());
+    this.#run(1, last, () => this.pixels.stop(), how.ship ? 'none' : 'sine.out');
+  }
+
+  /** The very first picture: shot into its place, once it can be seen. how: { ship }. */
+  enter(how) {
+    const face = this.face, m = media(face, this), turn = this.turn;
+    this.flight.style.visibility = 'hidden';
+    const go = () => {
+      this.flight.style.visibility = '';
+      if (turn !== this.turn || !moves() || !this.layer.hero || !how.ship) return;
+      const k = this.dots, w = this.home.w * k, h = this.home.h * k, old = document.createElement('canvas'), g = old.getContext('2d');
+      [old.width, old.height] = [Math.round(w), Math.round(h)];
+      g.fillStyle = this.dark ? '#25292e' : '#eff1f3';                                  // what Instagram itself shows where a picture is still to come
+      g.fillRect(0, 0, w, h);
+      this.pixels.start({ old, ship: how.ship, within: this.p.screen, last: 1.05, w, h, tint: this.#tint(face, m.el, old) });
+      this.pixels.draw(0, this.win.w, this.win.h);
+      this.#run(1, 1.05, () => this.pixels.stop(), 'none');
+    };
+    if (m.now) go(); else m.ready.then(go);
   }
 
   // What is there now, kept, to be taken away by pixels.
   #before(how) {
     const k = this.dots;
-    return { old: snapshot(this.m.firstElementChild, this.pixels, this.win.w * k, this.win.h * k), w: this.home.w * k, h: this.home.h * k, way: how.way, from: how.from };
+    return { old: snapshot(this.m.firstElementChild, this.pixels, this.win.w * k, this.win.h * k), w: this.home.w * k, h: this.home.h * k, way: how.way, ship: how.ship, within: this.p.screen };
   }
   // The next one's colours: from itself, from a little one of it (a film takes a moment to show anything), or else what was there falls into its own.
   #tint(face, e, old) { const r = this.home.w / this.home.h; return tints(seen(e), r) ?? tints(seen(face.little?.()), r) ?? tints(old, r); }
@@ -347,8 +367,8 @@ export class View {
     this.m.replaceChildren(e);
     if (e.classList.contains('swipe')) e.scrollLeft = 0;
   }
-  #run(p, last, done) {
-    gsap.to(this.pixels, { p, duration: last, ease: 'sine.out', overwrite: true, onUpdate: () => this.pixels.draw(this.pixels.p, this.win.w, this.win.h), onComplete: done });
+  #run(p, last, done, ease = 'sine.out') {
+    gsap.to(this.pixels, { p, duration: last, ease, overwrite: true, onUpdate: () => this.pixels.draw(this.pixels.p, this.win.w, this.win.h), onComplete: done });
   }
 
   /** The same picture with another bleed: from the one it has to that one, or there at once while a thumb says how much. */
