@@ -38,8 +38,8 @@ const ICONS = {
   wifi: `<g fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2.7 9.6a13.3 13.3 0 0 1 18.6 0"/><path d="M6.2 13.2a8.3 8.3 0 0 1 11.6 0"/></g><path fill="currentColor" d="M12 19.6l3.2-3.3a4.6 4.6 0 0 0-6.4 0z"/>`,
 };
 
-/** An icon as markup, `size` wide and high in the screen's points. */
-export const icon = (name, size = 24, cls = '') =>
-  `<svg class="i ${cls}" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${ICONS[name]}</svg>`;
+/** An icon as markup, `size` wide and high in the screen's points. `k`: what it is known by when one screen turns into another. */
+export const icon = (name, size = 24, k = '') =>
+  `<svg class="i" ${k ? `data-k="${k}"` : ''} viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${ICONS[name]}</svg>`;
 
 export const names = Object.keys(ICONS);

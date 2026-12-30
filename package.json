@@ -7,5 +7,10 @@
   "private": true,
   "type": "module",
   "bin": { "unposted": "bin/unposted.mjs" },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "gsap": "^3.15.0"
+  }
 }

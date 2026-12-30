@@ -4,8 +4,9 @@ import { bleed, blob, HOWS, SHAPES } from './bleed.js';
 import { cropped, judge, light } from './checks.js';
 import { DEVICES, device, outside } from './devices.js';
 import { safe, SCREENS } from './instagram.js';
+import { glide, moves } from './move.js';
 import { format, parse } from './state.js';
-import { arrive, covered, render } from './view.js';
+import { ahead, covered, still, View } from './view.js';
 
 const $ = (id) => document.getElementById(id), root = document.documentElement;
 const own = (d, w = 1.9) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -20,7 +21,9 @@ const ICON = {
 for (const [id, i] of [['compare', 'compare'], ['open', 'settings'], ['shut', 'close'], ['full', 'full'], ['star', 'star'], ['back', 'close']]) $(id).innerHTML = ICON[i];
 
 let L = { designs: [], pairs: [], account: {}, counts: {} }, S = parse(location.hash), dusk = false, full = false, first = true;
-const finds = new Map(), bled = new Map(), lights = new Map(), drawn = { a: {}, b: {} };
+const finds = new Map(), lights = new Map();
+// The two views. The first one is always there; the second comes out of it when both are looked at, and goes back into it.
+let one = new View($('a')), two = new View($('b')), apart = false;
 
 /* ---- What is there ---- */
 const find = (id) => L.designs.find((d) => d.id === id);
@@ -65,100 +68,117 @@ async function load() {
 /* ---- The picture as it is to be shown, with its bleed ---- */
 const picture = async (f) => { const i = new Image(); i.src = src(f); await i.decode(); return i; };
 
+/** A design's picture for a kind of screen: { w, h, files, bleed }. */
 function shown(d, kind = kindOf()) {
   const item = d?.[kind] ?? (kind === 'post' ? d?.story : null) ?? null;
   if (!item) return null;
-  const files = item.files.map((f) => ({ ...f, src: src(f) })), b = S.bleed[key(d, kind)];
-  if (!b || (!b.room && !b.to)) return { ...item, files };
-  const id = `${key(d, kind)}|${JSON.stringify(b)}|${item.files.map((f) => f.v).join()}`, done = bled.get(id);
-  if (done) return done;
-  if (!bled.has(id)) {
-    bled.set(id, null);
-    Promise.all(item.files.map(async (f) => (f.film ? { ...f, src: src(f) } : { ...f, src: URL.createObjectURL(await blob(bleed(await picture(f), b), 'image/jpeg', 0.94)) }))).then((fs) => {
-      const shape = SHAPES.find((s) => s.id === b.to && s.w);
-      bled.set(id, { w: shape?.w ?? item.w, h: shape?.h ?? item.h, files: fs });
-      for (const [k, v] of bled) if (bled.size > 24 && v) { for (const f of v.files) if (f.src.startsWith('blob:')) URL.revokeObjectURL(f.src); bled.delete(k); break; }
-      draw();
-    });
-  }
-  return drawn.last?.[key(d, kind)] ?? { ...item, files };
+  const files = item.files.map((f) => ({ ...f, src: src(f) })), b = S.bleed[key(d, kind)], film = files.some((f) => f.film);
+  if (film || !b || (!b.room && !b.to)) return { ...item, files, bleed: null };
+  const shape = SHAPES.find((s) => s.id === b.to && s.w);
+  return { w: shape?.w ?? item.w, h: shape?.h ?? item.h, files, bleed: b };
+}
+
+/** The same for a view: what goes into the picture's place. In the grid only the first of several is seen. */
+function faceOf(d, item = shown(d)) {
+  if (!item) return { id: 'none', files: [], ratio: 0.8, alt: '', bleed: null };
+  const files = S.screen === 'grid' && !(item.files[0].film) ? item.files.slice(0, 1) : item.files;
+  return { id: files.map((f) => f.src).join('|'), files, ratio: item.w / item.h, alt: d.name, bleed: item.bleed, little: () => [...$('strip').children].find((t) => t.dataset?.id === d.id)?.querySelector('video, img') };
 }
 
 /* ---- Drawing ---- */
-function view(slot, d, w) {
-  const el = $(slot).firstElementChild, item = shown(d);
-  (drawn.last ??= {})[key(d)] = item;
-  const alone = !S.frame && !S.chrome && !full, dev = alone && item ? { ...w, w: 402, h: Math.round((402 * item.h) / item.w), top: 0, kind: 'phone', strip: 0, corner: 0, wide: false, layout: '', cut: '' } : w;
-  const o = {
-    device: dev, screen: S.screen, dark: dark(), framed: S.frame && !full && dev.id !== 'own', chrome: S.chrome || full, item, account: L.account, caption: d.caption || d.name, counts: { ...L.counts, ...d.counts },
-    ago: L.ago, sticker: d.sticker, time: '9:41',
-    tiles: [d, ...L.designs.filter((x) => x !== d && x.post)].slice(0, 6).map((x) => { const i = shown(x, 'post'); return i?.files[0].film === false ? { src: i.files[0].src, ours: x === d, many: i.files.length > 1 } : null; }).filter(Boolean),
-  };
-  const sig = JSON.stringify([o, S.marks]);
-  if (drawn[slot].sig === sig) return drawn[slot];
-  const y = drawn[slot].place === `${S.screen}|${dev.id}` ? el.querySelector('.scroll')?.scrollTop : null;
-  if (alone) {
-    el.className = 'device plain';
-    el.style.cssText = `width:${dev.w}px;height:${dev.h}px`;
-    el.innerHTML = `<div class="screen" style="left:0;top:0;width:${dev.w}px;height:${dev.h}px"><div class="stage pic" style="position:absolute;inset:0">${item.files[0].film ? `<flick-video class="media" src="${safe(item.files[0].src)}" fill loop muted autoplay></flick-video>` : `<img class="media" src="${safe(item.files[0].src)}" alt="">`}</div></div>`;
-    return (drawn[slot] = { sig, out: { w: dev.w, h: dev.h }, dev, place: 'alone' });
-  }
-  const r = render(el, o);
-  if (y != null && r.scroller) r.scroller.scrollTop = y;
-  else arrive(el, dev);
-  if (S.marks) mark(el, d);
-  return (drawn[slot] = { sig, out: r.out, dev, place: `${S.screen}|${dev.id}` });
+const alone = () => !S.frame && !S.chrome && !full;                                     // nothing but the picture
+
+function show(view, d, w, how) {
+  const item = shown(d), dev = alone() ? { id: 'alone', w: 402, h: Math.round(item ? (402 * item.h) / item.w : 502), top: 0, kind: 'phone', corner: 0, edge: 0 } : w;
+  view.dev = dev;
+  view.framed = S.frame && !full && dev.id !== 'own' && dev.id !== 'alone';
+  view.show({
+    device: dev, screen: alone() ? 'bare' : S.screen, dark: dark(), chrome: S.chrome || full, item: item && { w: item.w, h: item.h, files: item.files.map(() => 0) }, account: L.account, caption: d.caption || d.name, counts: { ...L.counts, ...d.counts },
+    ago: L.ago, sticker: d.sticker, time: '9:41', face: faceOf(d, item),
+    tiles: S.screen !== 'grid' ? [] : [d, ...L.designs.filter((x) => x !== d && x.post)].slice(0, 6).map((x) => { const i = shown(x, 'post'); return i?.files[0].film === false ? { src: x === d ? '' : tile(i) || i.files[0].src, ours: x === d } : null; }).filter(Boolean),
+  }, how);
+  const sig = `${view.sig}|${S.marks}|${d.id}|${lights.has(key(d))}`;
+  if (view.marked !== sig) { view.marked = sig; view.marks(S.marks && !alone() ? marks(view.layer.over, d) : ''); }
 }
 
 /** The marks, over the picture, in shares of it. */
-function mark(el, d) {
-  const pic = el.querySelector('.card.ours .pic, .stage .pic, .story .pic, .box .pic');
-  if (!pic) return;
-  const l = document.createElement('div'), p = lights.get(key(d)), over = covered(el), bad = p ? judge(p, over) : [];
-  l.className = 'marks';
-  l.innerHTML = over.map((o) => `<i class="${bad.some((b) => b.name === o.name) ? 'bad' : ''}" style="left:${o.x * 100}%;top:${o.y * 100}%;width:${o.w * 100}%;height:${o.h * 100}%"></i>`).join('');
-  if (S.screen === 'home' && p) {
-    const c = cropped(p).cut * 100;
-    if (c) l.innerHTML += `<i class="cut" style="left:0;top:0;bottom:0;width:${c}%"></i><i class="cut r" style="right:0;top:0;bottom:0;width:${c}%"></i>`;
-  }
-  pic.append(l);
+function marks(over, d) {
+  const p = lights.get(key(d)), bad = p ? judge(p, over) : [], cut = S.screen === 'home' && p ? cropped(p).cut * 100 : 0;
+  return over.map((o) => `<i class="${bad.some((b) => b.name === o.name) ? 'bad' : ''}" style="left:${o.x * 100}%;top:${o.y * 100}%;width:${o.w * 100}%;height:${o.h * 100}%"></i>`).join('')
+    + (cut ? `<i class="cut" style="left:0;top:0;bottom:0;width:${cut}%"></i><i class="cut r" style="right:0;top:0;bottom:0;width:${cut}%"></i>` : '');
 }
 
-function draw() {
-  const list = L.designs, one = find(S.a), two = S.b ? find(S.b) : null, w = where();
+/** Brings the page to what the state says. how: { way: [x, y] or from: [x, y], where the next picture's pixels come from; now: no movement for a bleed under a thumb }. */
+function draw(how = {}) {
+  const w = where(), both = !!S.b && S.side === 'both', st = $('stage'), stood = st.getBoundingClientRect();
   document.body.classList.toggle('full', full);
   $('back').hidden = !full;
-  $('empty').hidden = !!list.length;
-  if (!list.length) $('empty').textContent = 'No pictures or films here yet.\nPut a post (4:5) or a story (9:16) into the folder and it shows by itself.';
-  $('a').hidden = !one;
-  $('b').hidden = !two;
-  if (one) view('a', one, w);
-  if (two) view('b', two, w);
-  $('a').classList.toggle('under', S.side === 'b');
-  $('b').classList.toggle('under', S.side === 'a');
-  if (S.b) $(side()).querySelector('flick-video')?.play?.()?.catch?.(() => {});             // one film at a time: the one that is looked at
-  fit();
+  $('empty').hidden = !!L.designs.length;
+  if (!L.designs.length) $('empty').textContent = 'No pictures or films here yet.\nPut a post (4:5) or a story (9:16) into the folder and it shows by itself.';
   bars();
+  // the bars may have come or gone: what stands on the stage stays where it was
+  const stands = st.getBoundingClientRect(), dx = stood.left - stands.left, dy = stood.top - stands.top;
+  if (dx || dy) for (const v of [one, two]) v.body.shift({ x: dx, y: dy });
+  if (L.designs.length) {
+    if (both) one.side ??= 'a';
+    else { if (apart && two.side === side() && one.side !== side()) [one, two] = [two, one]; one.side = side(); }        // the one that is asked for stays, the other goes into it
+    show(one, find(S[one.side]), w, how);
+    if (both) {
+      two.side = one.side === 'a' ? 'b' : 'a';
+      if (!apart) { two.root.hidden = false; two.layers.length && two.out(one); }
+      show(two, find(S[two.side]), w, apart ? how : { plain: true });
+      if (!apart) two.out(one);
+    }
+    one.root.hidden = false;
+    one.root.style.zIndex = 2;
+    two.root.style.zIndex = 1;
+    (both && one.side !== 'a' && innerWidth < 0 ? two : one).play();                    // one film at a time: the one that is looked at
+    fit(both);
+    apart = both;
+  }
   const hash = format(S);
   if (hash !== location.hash) history.replaceState(null, '', hash || location.pathname + location.search);
 }
 
-function fit() {
-  const st = $('stage').getBoundingClientRect(), both = S.side === 'both' && S.b, out = drawn[both ? 'a' : side()].out;
-  if (!out) return;
-  const px = full || S.on === 'own' ? 0 : innerWidth < 900 ? 14 : 34, py = full || S.on === 'own' ? 0 : innerWidth < 900 ? 8 : 18, W = st.width - px * 2, H = st.height - py * 2, gap = innerWidth < 900 ? 12 : 56;
-  const o2 = both ? drawn.b.out ?? out : out, side2 = both ? Math.min((W - gap) / (out.w + o2.w), H / Math.max(out.h, o2.h)) : 0, stack = both ? Math.min(W / Math.max(out.w, o2.w), (H - gap) / (out.h + o2.h)) : 0;
-  const k = Math.min(both ? Math.max(side2, stack) : Math.min(W / out.w, H / out.h), innerWidth < 900 ? 1.4 : 1.15);
-  const put = (el, o, x, y) => (el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px) scale(${k})`);
-  if (both && side2 >= stack) {
-    const all = (out.w + o2.w) * k + gap, x = (st.width - all) / 2;
-    put($('a'), out, x, (st.height - out.h * k) / 2);
-    put($('b'), o2, x + out.w * k + gap, (st.height - o2.h * k) / 2);
-  } else if (both) {
-    const all = (out.h + o2.h) * k + gap, y = (st.height - all) / 2;
-    put($('a'), out, (st.width - out.w * k) / 2, y);
-    put($('b'), o2, (st.width - o2.w * k) / 2, y + out.h * k + gap);
-  } else for (const s of ['a', 'b']) if (drawn[s].out) put($(s), drawn[s].out, (st.width - drawn[s].out.w * k) / 2, (st.height - drawn[s].out.h * k) / 2);
+function fit(both = apart, plain = false) {
+  const st = $('stage'), sw = st.clientWidth, sh = st.clientHeight, bare = full || S.on === 'own', small = innerWidth < 900;
+  if (!one.dev) return;
+  const out = outside(one.dev, one.framed), px = bare ? 0 : small ? 14 : 34, py = bare ? 0 : small ? 8 : 18, W = sw - px * 2, H = sh - py * 2, gap = small ? 12 : 56, most = small ? 1.4 : 1.15;
+  const middle = (v, o, k) => v.place(v.dev, v.framed, k, Math.round((sw - o.w * k) / 2), Math.round((sh - o.h * k) / 2), plain);
+  if (!both) {
+    const k = Math.min(W / out.w, H / out.h, most);
+    middle(one, out, k);
+    if (two.root.hidden || !two.dev) return;
+    // it goes back to where it came from, and isn't there any more
+    [two.dev, two.framed] = [one.dev, one.framed];
+    middle(two, out, k);
+    clearTimeout(two.leaving);
+    two.leaving = setTimeout(() => { if (!apart) { two.root.hidden = true; two.face = null; } }, moves() && !plain ? 560 : 0);
+    return;
+  }
+  clearTimeout(two.leaving);
+  const a = one.side === 'a' ? one : two, b = a === one ? two : one, A = outside(a.dev, a.framed), B = outside(b.dev, b.framed);
+  const beside = Math.min((W - gap) / (A.w + B.w), H / Math.max(A.h, B.h)), over = Math.min(W / Math.max(A.w, B.w), (H - gap) / (A.h + B.h)), k = Math.min(Math.max(beside, over), most);
+  if (beside >= over) {
+    const x = (sw - (A.w + B.w) * k - gap) / 2;
+    a.place(a.dev, a.framed, k, Math.round(x), Math.round((sh - A.h * k) / 2), plain);
+    b.place(b.dev, b.framed, k, Math.round(x + A.w * k + gap), Math.round((sh - B.h * k) / 2), plain);
+  } else {
+    const y = (sh - (A.h + B.h) * k - gap) / 2;
+    a.place(a.dev, a.framed, k, Math.round((sw - A.w * k) / 2), Math.round(y), plain);
+    b.place(b.dev, b.framed, k, Math.round((sw - B.w * k) / 2), Math.round(y + A.h * k + gap), plain);
+  }
+}
+
+/** What is likely to be asked for next is fetched while nothing else goes on. */
+let later;
+function soon() {
+  clearTimeout(later);
+  later = setTimeout(() => {
+    const i = L.designs.findIndex((d) => d.id === S[side()]), n = L.designs.length, near = [L.designs[i], L.designs[(i + 1) % n], L.designs[(i - 1 + n) % n], find(S.a), find(S.b)];
+    for (const d of new Set(near)) if (d) ahead(faceOf(d));
+    for (const kind of ['post', 'story', 'reel']) if (near[0]?.[kind]) { const it = shown(near[0], kind); ahead({ ...faceOf(near[0], it), files: it.files }); }
+  }, 300);
 }
 
 /* ---- The bars around it ---- */
@@ -180,7 +200,10 @@ function bars() {
   $('compare').setAttribute('aria-pressed', two);
   const screens = SCREENS.filter((s) => has(s.shows));
   $('screens').innerHTML = screens.map((s) => `<button data-s="${s.id}" class="${s.id === S.screen ? 'on' : ''}" title="${s.says}" ${s.id === S.screen ? 'aria-current="true"' : ''}>${s.name}</button>`).join('');
+  glide($('screens'), 'at-line');
+  if (two) glide($('ab'), 'at-pill');
   strip();
+  soon();
   const f = finds.get(d?.id) ?? [];
   $('chip').hidden = !f.length;
   $('note').hidden = !!f.length && innerWidth < 900;
@@ -190,39 +213,48 @@ function bars() {
 /* The row's little pictures, made once and one after the other: a phone needn't hold a dozen full ones for them. */
 const little = new Map();
 let making = Promise.resolve();
-function tile(u) {
-  if (!little.has(u)) {
-    little.set(u, '');
+function tile(item) {
+  const f = item.files[0], id = `${f.src}|${item.bleed ? JSON.stringify(item.bleed) : ''}`;
+  if (!little.has(id)) {
+    little.set(id, '');
     making = making.then(async () => {
       const i = new Image();
-      i.src = u;
+      i.src = f.src;
       await i.decode();
-      const c = document.createElement('canvas');
-      c.height = 300;
-      c.width = Math.round((300 * i.naturalWidth) / i.naturalHeight);
-      const g = c.getContext('2d');
-      g.imageSmoothingQuality = 'high';
-      g.drawImage(i, 0, 0, c.width, c.height);
-      little.set(u, URL.createObjectURL(await blob(c, 'image/jpeg', 0.88)));
-      for (const t of $('strip').querySelectorAll('img')) if (t.dataset.of === u) t.src = little.get(u);
-    }).catch(() => little.delete(u));
+      const c = bleed(i, item.bleed ?? {}, 420);
+      little.set(id, URL.createObjectURL(await blob(c, 'image/jpeg', 0.88)));
+      for (const t of $('strip').querySelectorAll('img')) if (t.dataset.of === id) t.src = little.get(id);
+    }).catch(() => little.delete(id));
   }
-  return little.get(u);
+  return little.get(id);
 }
 
-let stripSig = '';
+let rowSig = '';
+const PICKED = svg(`<path d="${STAR}" fill="currentColor"/>`, 17);
 function strip() {
-  const kind = kindOf(), sig = JSON.stringify([kind, L.designs, S.a, S.b, S.side, S.picks, S.bleed]);
-  $('strip').hidden = L.designs.length < 2 && innerWidth < 900;
-  if (sig === stripSig) return;
-  stripSig = sig;
-  $('strip').innerHTML = L.designs.map((d) => {
-    const i = shown(d, kind) ?? shown(d, d.post ? 'post' : 'story'), on = d.id === S.a || d.id === S.b, tag = S.b && on ? (d.id === S.a ? 'A' : 'B') : '';
-    const pic = !i ? '' : i.files[0].film ? `<video src="${safe(i.files[0].src.endsWith('/') ? i.files[0].src + 'plain.mp4' : i.files[0].src)}#t=0.5" muted playsinline preload="metadata"></video>` : `<img data-of="${safe(i.files[0].src)}" ${tile(i.files[0].src) ? `src="${tile(i.files[0].src)}"` : ''} alt="">`;
-    return `<button class="thumb ${d.id === S[side()] || (S.side === 'both' && on) ? 'on' : ''}" data-id="${safe(d.id)}" aria-label="${safe(d.name)}"><span class="shot" style="--ratio:${i ? (i.w / i.h).toFixed(4) : 0.8}">${pic}</span><span class="label">${safe(d.name)}<small>${safe(d.note)}</small></span>${tag ? `<span class="tag">${tag}</span>` : ''}${S.picks.includes(d.id) ? `<span class="star">${svg(`<path d="${STAR}" fill="currentColor"/>`, 17)}</span>` : ''}</button>`;
-  }).join('');
-  const on = $('strip').querySelector('.thumb.on');
-  if (on) { const s = $('strip'), a = on.offsetLeft - 18, b = a + on.offsetWidth + 36; if (a < s.scrollLeft || b > s.scrollLeft + s.clientWidth) s.scrollTo({ left: a - 40, behavior: 'smooth' }); }
+  const kind = kindOf(), row = $('strip'), sig = JSON.stringify([kind, L.designs, S.bleed]);
+  row.hidden = L.designs.length < 2 && innerWidth < 900;
+  if (sig !== rowSig) {
+    rowSig = sig;
+    row.innerHTML = L.designs.map((d) => {
+      const i = shown(d, kind) ?? shown(d, d.post ? 'post' : 'story'), f = i?.files[0], id = f && !f.film ? `${f.src}|${i.bleed ? JSON.stringify(i.bleed) : ''}` : '';
+      const pic = !i ? '' : f.film ? `<video src="${safe(f.src.endsWith('/') ? f.src + 'plain.mp4' : f.src)}#t=0.5" muted playsinline preload="metadata"></video>` : `<img data-of="${safe(id)}" ${tile(i) ? `src="${tile(i)}"` : ''} alt="">`;
+      return `<button class="thumb" data-id="${safe(d.id)}" aria-label="${safe(d.name)}"><span class="shot" style="--ratio:${i ? (i.w / i.h).toFixed(4) : 0.8}">${pic}</span><span class="label">${safe(d.name)}<small>${safe(d.note)}</small></span><span class="tag" hidden></span><span class="star" hidden>${PICKED}</span></button>`;
+    }).join('');
+  }
+  const both = S.b && S.side === 'both';
+  for (const t of row.querySelectorAll('.thumb')) {
+    const id = t.dataset.id, tag = S.b && (id === S.a || id === S.b);
+    t.classList.toggle('on', id === S[side()]);
+    t.classList.toggle('on2', !!both && id === S.b);
+    t.querySelector('.tag').hidden = !tag;
+    if (tag) t.querySelector('.tag').textContent = id === S.a ? 'A' : 'B';
+    t.querySelector('.star').hidden = !S.picks.includes(id);
+  }
+  glide(row, 'at-ring');
+  glide(row, 'at-ring', 'strip2', '.on2');
+  const on = row.querySelector('.thumb.on');
+  if (on) { const a = on.offsetLeft - 18, b = a + on.offsetWidth + 36; if (a < row.scrollLeft || b > row.scrollLeft + row.clientWidth) row.scrollTo({ left: a - 40, behavior: moves() ? 'smooth' : 'auto' }); }
 }
 
 /* ---- The settings ---- */
@@ -272,10 +304,10 @@ async function inspect() {
       if (!item || item.files.some((f) => f.film) || (screen === 'reel' && item === d.story)) continue;
       const i = await picture(item.files[0]).catch(() => null);
       if (!i || turn !== looking) continue;
-      const b = S.bleed[key(d, kind)], p = light(b && (b.room || b.to) ? bleed(i, b) : i);
+      const b = S.bleed[key(d, kind)], p = light(b && (b.room || b.to) ? bleed(i, b, 720) : i);
       lights.set(key(d, kind), p);
-      render(el, { device: device(id), screen, dark: false, framed: false, chrome: true, item: { ...item, files: [{ src: 'data:,', film: false }] }, account: L.account, caption: d.caption || d.name, counts: { ...L.counts, ...d.counts }, ago: L.ago, tiles: [], sticker: d.sticker });
-      for (const j of judge(p, covered(el))) if (!out.some((o) => o.screen === screen && o.name === j.name)) out.push({ ...j, screen, on: id, at });
+      const lies = still(el, { device: device(id), screen, dark: false, chrome: true, item: { w: item.w, h: item.h, files: [0] }, account: L.account, caption: d.caption || d.name, counts: { ...L.counts, ...d.counts }, ago: L.ago, tiles: [], sticker: d.sticker });
+      for (const j of judge(p, covered(lies))) if (!out.some((o) => o.screen === screen && o.name === j.name)) out.push({ ...j, screen, on: id, at });
     }
     const p = lights.get(key(d, 'post')), c = p && cropped(p);
     if (c?.side) out.push({ screen: 'grid', on: 'iphone', says: `The profile’s grid cuts into something ${c.side === 'both' ? 'on both sides' : `on the ${c.side}`}.`, at: 'On the profile' });
@@ -284,23 +316,26 @@ async function inspect() {
     await new Promise((r) => setTimeout(r, 0));
   }
   box.remove();
-  if (turn === looking) { bars(); if (S.marks) { drawn.a.sig = drawn.b.sig = ''; draw(); } if ($('panel').classList.contains('up') || innerWidth >= 900) panel(); }
+  if (turn === looking) { bars(); if (S.marks) { one.marked = two.marked = ''; draw(); } if ($('panel').classList.contains('up') || innerWidth >= 900) panel(); }
 }
 
 /* ---- Doing things ---- */
-function set(patch, again = true) {
+function set(patch, again = true, how = {}) {
+  const was = S[side()];
   Object.assign(S, patch);
-  draw();
+  const now = S[side()], at = (id) => L.designs.findIndex((d) => d.id === id);
+  draw({ way: patch.screen ? [0, 1] : [at(now) >= at(was) ? 1 : -1, 0], ...how });
   if (again && ($('panel').classList.contains('up') || innerWidth >= 900)) panel();
 }
-function choose(id) {
-  if (!S.b) return set({ a: id });
+function choose(id, how) {
+  if (!S.b) return set({ a: id }, true, how);
   const s = S.side === 'both' ? 'b' : S.side, o = s === 'a' ? 'b' : 'a';
-  if (S[o] === id) return S.side === 'both' ? null : set({ side: o });                       // the other one of the two: go to it
-  set({ [s]: id });
+  if (S[o] === id) return S.side === 'both' ? null : set({ side: o }, true, how);            // the other one of the two: go to it
+  set({ [s]: id }, true, how);
 }
-const step = (n) => { const i = L.designs.findIndex((d) => d.id === S[side()]), next = L.designs[(i + n + L.designs.length) % L.designs.length]; if (next) set({ [side()]: next.id }); };
-const flip = () => S.b && set({ side: S.side === 'a' ? 'b' : 'a' });
+const beside = (n) => { const i = L.designs.findIndex((d) => d.id === S[side()]); return L.designs[(i + n + L.designs.length) % L.designs.length]; };
+const step = (n) => { const next = beside(n); if (next) set({ [side()]: next.id }, true, { way: [n, 0] }); };
+const flip = () => S.b && set({ side: S.side === 'a' ? 'b' : 'a' }, true, { way: [S.side === 'a' ? 1 : -1, 0], last: 0.34 });
 function compare() {
   if (S.b) return set({ a: S[side()], b: '', side: 'a' });
   const pair = L.pairs.find((p) => p.a === S.a || p.b === S.a), i = L.designs.findIndex((d) => d.id === S.a);
@@ -308,10 +343,10 @@ function compare() {
   if (innerWidth < 900) say('Tap the picture to go from one to the other');
 }
 let bleeding;
-function bleedBy(patch) {
+function bleedBy(patch, how) {
   const k = key(now()), b = { room: 0, how: 'edge', x: 50, y: 50, to: '', ...S.bleed[k], ...patch };
   S.bleed = { ...S.bleed, [k]: b };
-  draw();
+  draw(how);
   clearTimeout(bleeding);
   bleeding = setTimeout(inspect, 700);
 }
@@ -347,7 +382,7 @@ function pick() {
   set({});
   say(on ? 'Taken off your picks' : `Picked: ${now().name}`);
 }
-function whole(on) { full = on; if (on) up(false); drawn.a.sig = drawn.b.sig = ''; draw(); }
+function whole(on) { full = on; if (on) up(false); draw(); }
 
 const ACT = {
   on: (v) => set({ on: v }), frame: () => set({ frame: !S.frame }), chrome: () => set({ chrome: !S.chrome }), dark: (v) => set({ dark: v === 'dark' }), marks: () => set({ marks: !S.marks }),
@@ -357,9 +392,14 @@ const ACT = {
   'copy-link': () => copy(location.href, 'The link is copied'), 'copy-picks': () => copy(`My picks: ${S.picks.map((p) => find(p).name).join(', ')}\n${location.href}`, 'Your picks are copied'),
 };
 $('inside').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && b.tagName === 'BUTTON') ACT[b.dataset.act]?.(b.dataset.v); });
-$('inside').addEventListener('input', (e) => { if (e.target.dataset.act !== 'room') return; const v = Number(e.target.value); e.target.style.setProperty('--at', `${v * 4}%`); e.target.parentElement.querySelector('output').textContent = `${v} %`; bleedBy({ room: v }); });
+$('inside').addEventListener('input', (e) => { if (e.target.dataset.act !== 'room') return; const v = Number(e.target.value); e.target.style.setProperty('--at', `${v * 4}%`); e.target.parentElement.querySelector('output').textContent = `${v} %`; bleedBy({ room: v }, { now: true }); });
 $('screens').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) set({ screen: b.dataset.s }); });
-$('strip').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) choose(b.dataset.id); });
+$('strip').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-id]');
+  if (!b) return;
+  const t = b.getBoundingClientRect(), s = $('stage').getBoundingClientRect();              // the picture comes from the little one that was touched
+  choose(b.dataset.id, innerWidth < 900 ? { from: [(t.left + t.width / 2 - s.left) / s.width, 1.12] } : { from: [-0.12, (t.top + t.height / 2 - s.top) / s.height] });
+});
 $('ab').addEventListener('click', (e) => { const b = e.target.closest('[data-side]'); if (b) set({ side: b.dataset.side }); });
 $('chip').addEventListener('click', () => { const f = finds.get(now().id); if (f.length === 1) ACT.find(0); else up(true); });
 $('star').addEventListener('click', pick);
@@ -370,17 +410,43 @@ $('veil').addEventListener('click', () => up(false));
 $('full').addEventListener('click', () => whole(true));
 $('back').addEventListener('click', () => whole(false));
 
-// On the picture itself: a tap goes between the two, a swipe to the next post. Scrolling the feed stays the feed's.
-let from = null;
+// On the picture itself: a tap goes between the two; pushed aside, the next post comes in as far as it is pushed. Scrolling the feed stays the feed's.
+let hand = null;
 const stage = $('stage');
-stage.addEventListener('pointerdown', (e) => { from = e.target.closest('button') ? null : { x: e.clientX, y: e.clientY, t: e.timeStamp, swipe: !!e.target.closest('.swipe'), type: e.pointerType }; });
-stage.addEventListener('pointercancel', () => (from = null));
-stage.addEventListener('click', () => { if (from && from.moved !== true && S.b && S.side !== 'both') flip(); });
-stage.addEventListener('touchend', (e) => {
-  if (!from || from.swipe) return;
-  const t = e.changedTouches[0], dx = t.clientX - from.x, dy = t.clientY - from.y;
-  if (Math.abs(dx) > 54 && Math.abs(dx) > Math.abs(dy) * 1.8 && L.designs.length > 1) { from.moved = true; step(dx < 0 ? 1 : -1); }
-}, { passive: true });
+stage.addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary || e.button) return;
+  hand = { x: e.clientX, y: e.clientY, t: e.timeStamp, own: !!e.target.closest('.swipe'), view: one, last: [e.clientX, e.timeStamp], fast: 0 };
+});
+stage.addEventListener('pointermove', (e) => {
+  if (!hand || !e.isPrimary || hand.own || L.designs.length < 2) return;
+  const dx = e.clientX - hand.x, dy = e.clientY - hand.y, [x, t] = hand.last;
+  if (!hand.n) {
+    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return void (hand = null);
+    if (Math.abs(dx) < 12 || S.side === 'both') return;
+    hand.n = dx < 0 ? 1 : -1;
+    hand.next = beside(hand.n);
+    hand.pulls = hand.view.peek(faceOf(hand.next), [hand.n, 0]);
+    hand.x += Math.sign(dx) * 12;
+    try { stage.setPointerCapture(e.pointerId); } catch { /* the pointer is gone already */ }
+  }
+  if (e.timeStamp - t > 8) { hand.fast = hand.fast * 0.4 + ((e.clientX - x) / (e.timeStamp - t)) * 0.6; hand.last = [e.clientX, e.timeStamp]; }
+  hand.far = Math.max(0, (-(e.clientX - hand.x) * hand.n) / Math.min(stage.clientWidth * 0.86, 420));
+  if (hand.pulls) hand.view.pull(hand.far);
+});
+const away = (e) => {
+  const h = hand;
+  hand = null;
+  if (!h?.n) return;
+  h.done = true;
+  gone = e.timeStamp;
+  const go = e.type === 'pointerup' && (h.far > 0.36 || (-h.fast * h.n > 0.35 && h.far > 0.04));
+  if (h.pulls) h.view.let(go);
+  if (go) set({ [side()]: h.next.id }, true, { way: [h.n, 0] });
+};
+let gone = 0;                                                                          // when a push ended: the click that follows it isn't a tap
+stage.addEventListener('pointerup', away);
+stage.addEventListener('pointercancel', away);
+stage.addEventListener('click', (e) => { if (e.timeStamp - gone > 80 && S.b && S.side !== 'both') flip(); });
 
 addEventListener('keydown', (e) => {
   if (e.target.matches('input') || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -401,7 +467,8 @@ addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 addEventListener('hashchange', () => { S = parse(location.hash); if (!find(S.a)) S.a = L.designs[0]?.id ?? ''; if (S.b && !find(S.b)) S.b = ''; draw(); panel(); });
-new ResizeObserver(() => { if (full || S.on === 'own') draw(); else fit(); }).observe(stage);
+let size = '';
+new ResizeObserver(() => { const s = `${innerWidth}x${innerHeight}`, turned = size !== s; size = s; if (full || S.on === 'own') draw(); else fit(apart, turned); }).observe(stage);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { draw(); panel(); });
 
 // Some browsers carry an extension that darkens every page. Then the tool goes dark by itself, and says that Light can't be shown.
@@ -419,4 +486,4 @@ for (const t of [60, 400, 1500, 4000]) setTimeout(probe, t);
 try { new EventSource('live').onmessage = () => load(); } catch { /* a copy without its server: nothing changes under it */ }
 import('./flick.js').catch(() => {});
 load().catch((e) => say(e.message));
-Object.assign(window, { unposted: { get state() { return S; }, get list() { return L; }, get finds() { return finds; }, set, whole } });
+Object.assign(window, { unposted: { get state() { return S; }, get list() { return L; }, get finds() { return finds; }, get views() { return [one, two]; }, set, whole, choose, step } });

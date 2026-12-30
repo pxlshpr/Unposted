@@ -29,14 +29,14 @@ export function edgeColour(img, iw, ih) {
   return all.map((a) => a.sort((p, q) => p - q)[a.length >> 1]);
 }
 
-/** Draws `img` with its bleed on a new canvas. */
-export function bleed(img, { room = 0, how = 'edge', x = 50, y = 50, to = '' } = {}) {
-  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, shape = SHAPES.find((s) => s.id === to && s.w);
-  const w = shape ? shape.w : iw, h = shape ? shape.h : ih, c = sheet(w, h), g = c.getContext('2d'), p = place(iw, ih, w, h, { room, x, y });
+/** Draws `img` with its bleed into w by h of a canvas's context: `room` and where it leans to, and how the edge goes on. */
+export function pour(g, img, w, h, { room = 0, how = 'edge', x = 50, y = 50 } = {}) {
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, p = place(iw, ih, w, h, { room, x, y });
   g.imageSmoothingQuality = 'high';
   const L = p.x, T = p.y, R = p.x + p.w, B = p.y + p.h;
   if (how === 'colour') {
-    g.fillStyle = `rgb(${edgeColour(img, iw, ih)})`;
+    const c = (img._edge ??= edgeColour(img, iw, ih));
+    g.fillStyle = `rgb(${c})`;
     g.fillRect(0, 0, w, h);
   } else if (how === 'mirror') {
     for (let i = -Math.ceil(L / p.w); i * p.w + L < w; i++)
@@ -70,6 +70,13 @@ export function bleed(img, { room = 0, how = 'edge', x = 50, y = 50, to = '' } =
     g.drawImage(img, iw - o - one, 0, one, ih, R - 1, T, w - R + 1, p.h);
   }
   g.drawImage(img, L, T, p.w, p.h);
+}
+
+/** Draws `img` with its bleed on a new canvas, as large as the picture or as the shape that was asked for. `most`: no wider than this. */
+export function bleed(img, o = {}, most = Infinity) {
+  const shape = SHAPES.find((s) => s.id === o.to && s.w), w = shape ? shape.w : img.naturalWidth || img.width, h = shape ? shape.h : img.naturalHeight || img.height, k = Math.min(1, most / w);
+  const c = sheet(Math.round(w * k), Math.round(h * k));
+  pour(c.getContext('2d'), img, c.width, c.height, o);
   return c;
 }
 

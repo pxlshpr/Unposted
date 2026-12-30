@@ -12,13 +12,31 @@
 .ig .scroll { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
 .ig .scroll::-webkit-scrollbar { display: none; }
 
-/* The picture itself. */
-.pic { position: relative; overflow: hidden; background: #0003; }
-.pic > .media, .tile > .media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+/* In a view a layer's ground is a thing of its own, so that one can come up over another. */
+.layer > .ig { overflow: visible; background: none; }
+.layer .ground { position: absolute; left: 0; top: 0; width: 100%; height: 400%; background: var(--ground); }
+
+/* The picture itself: its place, and in a view the window that lies in it or is on its way there. */
+.pic { position: relative; }
+.pic:not([data-hero]) { overflow: hidden; }
+.tile > .media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.flight { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.flight.flies { inset: 0 auto auto 0; will-change: transform; }
+.flight .m { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.flight .media { display: block; width: 100%; height: 100%; object-fit: cover; }
+.flight canvas.media { object-fit: fill; }
+.flight .px { position: absolute; inset: 0; width: 100%; height: 100%; }
+.flight .none { display: grid; place-items: center; background: #8885; color: inherit; font-size: 15px; }
+[data-hero].flies { overflow: visible !important; }
+.tile.flies { z-index: 3; }
+.stage:has(.flies), .box:has(.flies) { overflow: visible !important; }
+.mid:has(.flies) { z-index: 3; }
+/* While the screen changes its size a feed is as long as it takes: nothing on its way there is cut off at the foot of it. */
+.layer.on-its-way .scroll { bottom: -2400px; padding-bottom: 2400px; }
 .pic .badge { position: absolute; top: 14px; right: 14px; padding: 5px 10px; border-radius: 14px; background: rgba(12, 16, 20, .66); color: #fff; font: 500 12px/16px inherit; font-size: 12px; }
-.pic .swipe { position: absolute; inset: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
-.pic .swipe::-webkit-scrollbar { display: none; }
-.pic .swipe > * { flex: 0 0 100%; width: 100%; height: 100%; object-fit: cover; scroll-snap-align: center; display: block; }
+.flight .swipe { width: 100%; height: 100%; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.flight .swipe::-webkit-scrollbar { display: none; }
+.flight .swipe > * { flex: 0 0 100%; scroll-snap-align: center; }
 .ig .dots { display: flex; gap: 4px; justify-content: center; height: 6px; margin: 12px 0 -14px; }
 .ig .dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--line); }
 .ig .dots i.on { background: #4a5df9; }
@@ -44,7 +62,7 @@
 /* The feed. */
 .ig .bar { display: flex; align-items: center; justify-content: space-between; height: 58px; padding: 0 16px; position: relative; }
 .ig .word { font-weight: 700; font-size: 25px; letter-spacing: -.045em; }
-.home .bar .word { position: absolute; left: 50%; transform: translateX(-50%); }
+.home .bar .word { position: absolute; left: 60px; right: 60px; text-align: center; }
 .tray { display: flex; gap: 12px; padding: 1px 0 0 9px; height: 119px; overflow: auto hidden; scrollbar-width: none; }
 .tray::-webkit-scrollbar { display: none; }
 .bubble { position: relative; flex: 0 0 92px; display: flex; flex-direction: column; align-items: center; }
@@ -76,18 +94,20 @@
 .ago { padding: 5px 12px 0; font-size: 12px; color: var(--soft); }
 
 /* The bar at the foot, a piece of glass that stands over the feed. */
-.tabs { position: absolute; z-index: 5; left: 27px; right: 27px; bottom: 23px; height: 60px; border-radius: 30px; display: flex; padding: 2.5px; background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); box-shadow: 0 6px 24px rgba(0, 0, 0, .14), inset 0 0 0 .6px var(--rim); }
-.tabs span { flex: 1; display: grid; place-items: center; border-radius: 28px; }
+.tabs { position: absolute; z-index: 5; left: 27px; right: 27px; bottom: 23px; height: 60px; display: flex; padding: 2.5px; }
+.tabs .glass { position: absolute; inset: 0; border-radius: 30px; background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); box-shadow: 0 6px 24px rgba(0, 0, 0, .14), inset 0 0 0 .6px var(--rim); }
+.tabs span { position: relative; flex: 1; display: grid; place-items: center; border-radius: 28px; }
 .tabs span.on { background: rgba(120, 124, 130, .2); }
-.short .tabs { left: 0; right: 0; bottom: 0; height: 50px; border-radius: 0; background: var(--ground); box-shadow: 0 -.5px 0 var(--line); }
+.short .tabs { left: 0; right: 0; bottom: 0; height: 50px; }
+.short .tabs .glass, .android-ui .tabs .glass { border-radius: 0; background: var(--ground); box-shadow: 0 -.5px 0 var(--line); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .short .tabs span.on { background: none; }
-.android-ui .tabs { left: 0; right: 0; bottom: 0; height: 72px; padding: 0 0 22px; border-radius: 0; background: var(--ground); box-shadow: 0 -.5px 0 var(--line); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.android-ui .tabs { left: 0; right: 0; bottom: 0; height: 72px; padding: 0 0 22px; }
 .android-ui .tabs span.on { background: none; }
 
 /* A post opened: the whole screen, the picture between the top and the comment field, the buttons down the right. */
 .opened { color: #fff; }
 .opened .stage { position: absolute; inset: 0 0 var(--foot, 83px) 0; display: grid; align-items: center; overflow: hidden; }
-.opened .stage .pic { width: 100%; background: none; }
+.opened .stage .pic { width: 100%; }
 .opened.reel .stage { align-items: stretch; }
 .opened.reel .stage .pic { height: 100%; aspect-ratio: auto !important; }
 .opened .shade { position: absolute; left: 0; right: 0; bottom: var(--foot, 83px); height: 230px; background: linear-gradient(transparent, rgba(0, 0, 0, .26)); pointer-events: none; }
@@ -103,14 +123,15 @@
 .line { margin: 9px 0 0 !important; font-size: 14px; line-height: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: max-content; max-width: 100%; }
 .opened .hash { color: inherit; font-weight: 600 !important; }
 .by { display: flex; align-items: center; gap: 6px; margin: 12px 0 0 !important; font-size: 13px; line-height: 18px; color: rgba(255, 255, 255, .74); width: max-content; }
-.opened .foot { position: absolute; left: 0; right: 0; bottom: 0; height: var(--foot, 83px); background: var(--ground); padding: 8px 16px 0; }
+.opened .foot { position: absolute; left: 0; right: 0; bottom: 0; height: var(--foot, 83px); padding: 8px 16px 0; }
 .say { height: 48px; border-radius: 24px; background: #1a1f24; display: flex; align-items: center; padding: 0 20px; font-size: 16px; color: #dfe3e6; }
 
 /* A story. */
 .story { color: #fff; }
 .story > .pic { position: absolute; top: var(--story-top, 62px); left: 0; right: 0; border-radius: 10px; }
 .story .over { position: absolute; inset: 0; }
-.story .over::before { content: ""; position: absolute; inset: 0 0 auto; height: 96px; background: linear-gradient(rgba(0, 0, 0, .3), transparent); }
+.story .over .dusk { position: absolute; inset: 0 0 auto; height: 96px; border-radius: 10px 10px 0 0; background: linear-gradient(rgba(0, 0, 0, .3), transparent); }
+.short .over .dusk, .duo .over .dusk, .wide .over .dusk { border-radius: 0; }
 .story .bars { position: absolute; top: 8px; left: 7px; right: 7px; display: flex; gap: 3px; }
 .story .bars i { flex: 1; height: 2px; border-radius: 1px; background: rgba(255, 255, 255, .4); }
 .story .bars i.now { background: linear-gradient(90deg, #fff 34%, rgba(255, 255, 255, .4) 34%); }
@@ -122,7 +143,8 @@
 .reply span { flex: 1; height: 44px; border-radius: 22px; border: 1px solid rgba(255, 255, 255, .3); padding: 0 18px; font-size: 15.5px; line-height: 42px; margin-right: 3px; }
 .short .story > .pic, .short.story > .pic { border-radius: 0; }
 .short .reply { bottom: 12px; }
-.sticker { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 5px; padding: 9px 13px; border-radius: 10px; background: #fff; color: #3b52d6; font-weight: 700; font-size: 16px; text-transform: uppercase; letter-spacing: 0; box-shadow: 0 2px 10px rgba(0, 0, 0, .12); white-space: nowrap; }
+.sticks { position: absolute; width: 0; height: 0; display: grid; place-items: center; }
+.sticker { display: flex; align-items: center; gap: 5px; padding: 9px 13px; border-radius: 10px; background: #fff; color: #3b52d6; font-weight: 700; font-size: 16px; text-transform: uppercase; letter-spacing: 0; box-shadow: 0 2px 10px rgba(0, 0, 0, .12); white-space: nowrap; }
 
 /* The profile. */
 .grid .bar strong { font-size: 18px; font-weight: 700; }
@@ -151,10 +173,11 @@
 .strip > b { margin-top: 34px; font-size: 17px; }
 .closed .strip > b { margin-top: 78px; }
 .strip .round { margin-top: 12px; width: 40px; height: 40px; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--ink) 84%, transparent); display: grid; place-items: center; }
-.pill { margin-top: 20px; width: 48px; border-radius: 24px; padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 28px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.pill { position: relative; margin-top: 20px; width: 48px; padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 28px; }
+.pill .glass { position: absolute; inset: 0; border-radius: 24px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .pill.low { margin: auto 0 20px; padding: 3px 0; gap: 0; }
-.pill.low i { width: 42px; height: 50px; border-radius: 22px; display: grid; place-items: center; }
-.pill.low i.on { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.pill.low b { position: relative; width: 42px; height: 50px; border-radius: 22px; display: grid; place-items: center; }
+.pill.low b.on { background: color-mix(in srgb, var(--ink) 12%, transparent); }
 .duo .strip, .wide .strip { background: none; }
 .opened.duo .stage { inset: 0 84px 0 0; }
 .opened.duo .shade { right: 84px; bottom: 0; }
@@ -166,7 +189,6 @@
 .home.duo .bar { justify-content: center; }
 
 /* The Duo open: the feed's column in the middle, an opened post on the right leaf with its words on the left one. */
-.open-wide .home .scroll { margin-right: 0 !important; }
 .open-wide .home .bar { height: 72px; }
 .open-wide .home .tray { width: 740px; margin: 0 auto 0 106px; height: 150px; }
 .open-wide .home .feed { width: 438px; margin: 0 auto; }
@@ -230,7 +252,7 @@
 .opened.tablet .beside .col { right: 0; bottom: 0; }
 .story.desktop { --ground: #1a1a1a; }
 .story.desktop > .word { position: absolute; left: 20px; top: 20px; font-size: 25px; }
-.story .shut { position: absolute; right: 22px; top: 22px; }
+.story > .shut { position: absolute; right: 22px; top: 22px; }
 .story .row { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 62px; }
 .story .mid { position: relative; flex: none; height: calc(100% - 40px); }
 .story .mid .pic { height: 100%; border-radius: 8px; }
@@ -245,4 +267,4 @@
 .grid.tablet main { width: calc(100% - 180px); margin-top: 50px; }
 
 /* Nothing of Instagram's: the picture where it stands, on an empty ground. */
-.bare .ig > :not(.scroll):not(.pic):not(.stage):not(.row):not(.page), .bare .bar, .bare .tray, .bare .head, .bare .acts, .bare .cap, .bare .ago, .bare .over, .bare .reply, .bare .prof, .bare .kinds, .bare .badge, .bare .sticker, .bare .talk, .bare .next, .bare .dots, .bare .card:not(.ours) { visibility: hidden; }
+.bare .ig > :not(.scroll):not(.pic):not(.stage):not(.row):not(.page):not(.ground), .bare .bar, .bare .tray, .bare .head, .bare .acts, .bare .cap, .bare .ago, .bare .over, .bare .reply, .bare .prof, .bare .kinds, .bare .badge, .bare .sticker, .bare .talk, .bare .next, .bare .dots, .bare .card:not(.ours) { visibility: hidden; }
