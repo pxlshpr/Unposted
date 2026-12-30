@@ -86,7 +86,7 @@ A post takes up to 20 pictures, all of one shape (the first one's). Drawn as one
 - On a phone give them `#a=three&full=1`: edge to edge, swiped with the thumb, which is how it has to be judged.
 - One strip against another: `#a=three&b=tide&full=1`. A tap on the picture goes from one to the other at the same slide, and nothing else moves. Side by side: `v=both`. As two long strips, one above the other: `s=strip&v=both`.
 - They can pick single slides: under each one in `s=strip` and `s=sheet` is a star. That comes back as `three/2`.
-- To post it from their phone: `#a=three&s=sheet` has "Save all 3" and "Copy caption". The phone gets the files as they are, all at once and in order. It takes an https address for that: `tailscale serve --bg --https=8549 http://127.0.0.1:8540`, and Tailscale on their phone. Look at `tailscale serve status` first and take a port that is free; never 443, 8443 or 10000, which may be open to the whole internet. The words come from `caption`, so write them there.
+- To post it from their phone: `#a=three&s=sheet` has "Save all 3" and "Copy caption". The phone gets the files as they are, all at once and in order. It takes an https address for that, and one line on your computer gives you one: "To post it" in https://github.com/pxlshpr/Unposted/blob/main/docs/REFERENCE.md#to-post-it. The words come from `caption`, so write them there.
 
 ## Pictures
 
