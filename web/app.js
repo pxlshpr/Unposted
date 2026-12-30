@@ -464,7 +464,7 @@ async function copy(text, done) {
   say(done);
 }
 let sayAt;
-function say(s) { $('toast').textContent = s; $('toast').classList.add('up'); clearTimeout(sayAt); sayAt = setTimeout(() => $('toast').classList.remove('up'), 2400); }
+function say(s) { $('toast').textContent = s; $('toast').classList.add('up'); clearTimeout(sayAt); sayAt = setTimeout(() => $('toast').classList.remove('up'), Math.max(2400, s.length * 75)); }
 function pick() {
   const id = now().id, on = S.picks.includes(id);
   S.picks = on ? S.picks.filter((p) => p !== id) : [...S.picks, id];
@@ -479,7 +479,7 @@ async function take(files) {
   hush();
   const { added, bad, brief } = await P.add(files);
   if (brief.length) say(`${brief.length > 1 ? `${brief.length} of them are` : `${brief[0]} is`} too large to keep: gone when this page is closed`);
-  if (bad.length) say(`${bad.length > 1 ? `${bad.length} of them` : bad[0]} can’t be shown in this browser`);
+  if (bad.length) say(bad.length === 1 ? `${bad[0].name} ${bad[0].why.one}` : new Set(bad.map((b) => b.why)).size === 1 ? `${bad.length} files ${bad[0].why.all}` : `${bad.length} files can’t be shown: ${bad.map((b) => b.name).join(', ')}`);
   if (!added.length) return;
   await load();
   const d = find(added[0]);
@@ -494,13 +494,15 @@ function choosing(accept, many, then) {
   document.body.append(i);                                                             // Safari lets go of one that isn't on the page
   i.click();
 }
-/** What the figure says, in words, until something else is touched. */
+/** A few words over a button, that point at it and do what it does. They stay until something else is touched. */
 let hushed = false;
-function tell(words, act) {
-  $('says').innerHTML = `<p>${words}</p>${act ? `<button class="go">${act.name}</button>` : ''}`;
-  if (act) $('says').querySelector('button').onclick = () => { hush(); act.do(); };
-  $('says').hidden = false;
-  if (moves()) gsap.fromTo($('says'), { opacity: 0, y: -10, scale: 0.94 }, { opacity: 1, y: 0, scale: 1, duration: 0.4, ease: 'back.out(1.6)', clearProps: 'all' });
+function tell(words, by) {
+  const b = by.getBoundingClientRect(), s = $('says');
+  s.textContent = words;
+  s.onclick = () => { hush(); by.click(); };
+  s.style.cssText = `bottom:${innerHeight - b.top + 14}px;--point:${b.left + b.width / 2 - 12}px`;
+  s.hidden = false;
+  if (moves()) gsap.fromTo(s, { opacity: 0, y: 10, scale: 0.94 }, { opacity: 1, y: 0, scale: 1, duration: 0.4, ease: 'back.out(1.6)', clearProps: 'transform,opacity' });
 }
 function hush() { $('says').hidden = true; hushed = true; }
 
@@ -663,6 +665,6 @@ P.live(() => load());
 import('./flick.js').catch(() => {});
 load().then(() => {
   if (!L.demo || innerWidth >= 900) return;
-  setTimeout(() => { if (!hushed) tell('A made-up bakery, to show how it works. Yours can stand here in a moment, and it stays on your phone.', { name: 'Put in your own', do: ACT.add }); }, 1900);
+  setTimeout(() => { if (!hushed) tell('Put in your own: it stays on this device.', $('strip').querySelector('.mine')); }, 1900);
 }).catch((e) => say(e.message));
 Object.assign(window, { unposted: { get state() { return S; }, get list() { return L; }, get finds() { return finds; }, get views() { return [one, two]; }, set, whole, choose, step } });

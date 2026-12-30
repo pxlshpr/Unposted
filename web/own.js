@@ -77,21 +77,25 @@ const picture = async (file) => {
   } finally { URL.revokeObjectURL(u); }
 };
 const film = (file) => new Promise((yes, no) => {
-  const v = document.createElement('video'), u = URL.createObjectURL(file), end = (fn, x) => { clearTimeout(late); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(u); fn(x); }, late = setTimeout(() => end(no, new Error('late')), 12000);
+  const v = document.createElement('video'), u = URL.createObjectURL(file), end = (fn, x) => { clearTimeout(late); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(u); fn(x); }, late = setTimeout(() => end(no, new Error('It took too long to open')), 12000);
   Object.assign(v, { muted: true, playsInline: true, preload: 'metadata' });
   v.onloadedmetadata = () => (v.videoWidth ? end(yes, { blob: file, w: v.videoWidth, h: v.videoHeight }) : end(no, new Error('no picture in it')));
   v.onerror = () => end(no, v.error);
   v.src = u;
 });
 
-/** given: files, each maybe with a `path` of its own (from a folder that was dropped). → { added: ids of the designs, bad: names of what this browser can't show, brief: names of what it can't keep for the next time } */
+// Why something couldn't be shown, as far as anybody can tell: { one: said of a file, all: said of several }.
+const NEITHER = { one: 'is no picture or film', all: 'are no pictures or films' }, APPLES = { one: 'is of a kind that only Safari shows: save it as a JPEG first', all: 'are of a kind that only Safari shows: save them as JPEGs first' };
+const TORN = { one: 'can’t be opened: it may be damaged', all: 'can’t be opened: they may be damaged' }, FOREIGN = { one: 'is of a kind this browser can’t play: an MP4 (H.264) works everywhere', all: 'are of a kind this browser can’t play: an MP4 (H.264) works everywhere' };
+
+/** given: files, each maybe with a `path` of its own (from a folder that was dropped). → { added: ids of the designs, bad: [{ name, why }] for what this browser can't show, brief: names of what it can't keep for the next time } */
 export async function add(given) {
   await ready;
   const bad = [], fresh = [], names = new Set(files.map((f) => f.path)), had = new Set(files.map((f) => f.id));
   let n = files.length, at = Date.now();
   for (const file of given) {
     const isFilm = file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(file.name);
-    if (!isFilm && !file.type.startsWith('image/') && !/\.(png|jpe?g|webp|gif|avif|heic|svg)$/i.test(file.name)) { if (!file.name.startsWith('.')) bad.push(file.name); continue; }
+    if (!isFilm && !file.type.startsWith('image/') && !/\.(png|jpe?g|webp|gif|avif|heic|svg)$/i.test(file.name)) { if (!file.name.startsWith('.')) bad.push({ name: file.name, why: NEITHER }); continue; }
     try {
       const got = await (isFilm ? film(file) : picture(file));
       n += 1;
@@ -100,7 +104,7 @@ export async function add(given) {
       for (let i = 2, first = path; names.has(path); i++) path = first.replace(/(\.[^./]*)?$/, (end) => ` (${i})${end}`);
       names.add(path);
       fresh.push({ id: `${(at += 1).toString(36)}${Math.random().toString(36).slice(2, 7)}`, path, film: isFilm, w: got.w, h: got.h, blob: got.blob, at });
-    } catch { bad.push(file.name); }
+    } catch (e) { bad.push({ name: file.name, why: isFilm ? (e?.code === 4 ? FOREIGN : TORN) : /\.(heic|heif)$/i.test(file.name) || /hei[cf]/.test(file.type) ? APPLES : TORN }); }
   }
   files.push(...fresh);
   const brief = [];

@@ -181,11 +181,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .thumb.mine .shot { width: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; background: var(--ink); color: var(--ground); }
 .thumb.mine .shot b { font: 620 19px/1 Handjet, sans-serif; font-variation-settings: 'ELSH' 2; }
 .thumb.mine svg { width: 20px; height: 20px; color: var(--sky); }
-/* The figure's own words */
-.says { position: fixed; z-index: 30; left: 12px; top: calc(62px + var(--top)); width: min(306px, calc(100vw - 24px)); padding: 15px 16px 14px; border-radius: 16px; background: var(--ink); color: var(--ground); transform-origin: 22px 0; }
-.says::before { content: ""; position: absolute; left: 14px; top: -8px; width: 16px; height: 8px; background: var(--ink); clip-path: polygon(0 100%, 0 50%, 25% 50%, 25% 0, 75% 0, 75% 50%, 100% 50%, 100% 100%); }
-.says p { margin: 0 0 12px; font-size: 16px; line-height: 1.35; }
-.says .go { margin: 0; background: var(--sky); color: var(--night); }
+/* The first words, over the button they talk about, with their point on it */
+.says { position: fixed; z-index: 30; left: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 13px 16px 14px; border-radius: 16px; background: var(--ink); color: var(--ground); font-size: 16px; line-height: 1.35; font-weight: 500; text-align: left; transform-origin: var(--point) 100%; }
+.says::before { content: ""; position: absolute; left: calc(var(--point) - 8px); bottom: -8px; width: 16px; height: 8px; background: var(--ink); clip-path: polygon(0 0, 0 50%, 25% 50%, 25% 100%, 75% 100%, 75% 50%, 100% 50%, 100% 0); }
 body.drop::after { content: "Let go, and it’s in. It stays in your browser."; position: fixed; inset: 12px; z-index: 50; display: grid; place-items: center; padding: 30px; text-align: center; border-radius: 22px; background: var(--ink); color: var(--ground); font: 620 clamp(34px, 5vw, 60px)/1 Handjet, sans-serif; font-variation-settings: 'ELSH' 2; opacity: .94; }
 
 /* A picture that has been made, held up on a phone before it goes anywhere */
