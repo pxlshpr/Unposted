@@ -6,6 +6,13 @@ const less = matchMedia('(prefers-reduced-motion: reduce)');
 /** Whether things move at the moment. */
 export const moves = () => !!window.gsap && !less.matches && document.visibilityState === 'visible';
 
+/** Something in so many seconds, by the same clock when there is one. Returns what calls it off. */
+export function later(seconds, go) {
+  if (window.gsap && seconds) { const c = gsap.delayedCall(seconds, go); return () => c.kill(); }
+  const t = setTimeout(go, seconds * 1000);
+  return () => clearTimeout(t);
+}
+
 /* ---- A spring: it is sent somewhere, goes there from wherever it is and however fast it is going, and can be sent elsewhere at any time ---- */
 const SWING = 0.86, PACE = 15;                                                         // how little it swings past its end, and how quick it is
 export const LAST = 7 / (SWING * PACE);                                                // seconds until there is nothing left of it to see

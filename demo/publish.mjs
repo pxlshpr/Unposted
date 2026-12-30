@@ -69,6 +69,7 @@ for (const f of ['phone.webp', 'yours.webp']) put(f === 'yours.webp' ? 'demo/you
 for (const d of [web, here]) for (const f of readdirSync(join(d, 'fonts'))) put(`fonts/${f}`, readFileSync(join(d, 'fonts', f)));
 for (const f of ['icon.svg', 'ship.svg']) put(f, readFileSync(join(web, f)));
 if (existsSync(join(here, 'card.jpg'))) put('card.jpg', readFileSync(join(here, 'card.jpg')));
+if (filmed) cpSync(join(here, 'film'), join(out, 'film'), { recursive: true });
 
 /* ---- The bakery: its pictures in a lighter format where there is a tool for it ---- */
 const bakery = join(here, '../examples/bakery'), { root: _, ...list } = await read([bakery]);

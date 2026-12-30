@@ -1,7 +1,7 @@
 // What stands on the stage: one view, or two that are looked at together. The second comes out of the first, changes along with it, and goes back
 // into it; and the one that is asked for by itself is the one that stays.
 
-import { moves } from './move.js';
+import { later, moves } from './move.js';
 import { stand, View } from './view.js';
 
 export class Stage {
@@ -42,12 +42,12 @@ export class Stage {
   fit(room, how = {}) {
     const { one, two } = this;
     if (!one.dev) return;
-    clearTimeout(this.leaving);
+    this.leaving?.();
     if (this.apart) return stand(one.side === 'a' ? [one, two] : [two, one], room, how);
     stand([one], room, how);
     if (two.root.hidden || !two.dev) return;
     [two.dev, two.framed] = [one.dev, one.framed];                                      // it goes back to where it came from, and isn't there any more
     stand([two], room, how);
-    this.leaving = setTimeout(() => { if (!this.apart) two.root.hidden = true; }, moves() && !how.plain ? 560 : 0);
+    this.leaving = later(moves() && !how.plain ? 0.56 : 0, () => { if (!this.apart) two.root.hidden = true; });
   }
 }

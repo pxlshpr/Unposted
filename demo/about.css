@@ -107,7 +107,7 @@ img { display: block; }
 /* ---- The rest of it ---- */
 .sec { position: relative; background: var(--ground); color: var(--ink); padding: 64px 0 92px; }
 .wrap { padding: 0 var(--gut); }
-.wrap > h2 + p { margin-top: 18px; }
+.wrap h2 + p { margin-top: 18px; }
 .codebox { position: relative; margin-top: 26px; max-width: 720px; border-radius: 16px; background: var(--box); color: #F3EEFF; }
 .codebox pre { margin: 0; padding: 20px 18px; overflow-x: auto; font-size: 15px; line-height: 1.6; scrollbar-width: none; overscroll-behavior-x: contain; }
 .codebox pre::-webkit-scrollbar { display: none; }
@@ -141,7 +141,7 @@ blockquote .go { margin-top: 18px; }
 .small a { color: var(--ink); }
 
 .with { display: grid; gap: 34px; }
-.show { width: min(100%, 318px); margin-inline: auto; }
+.show { width: min(100%, clamp(318px, (100vh - 236px) * .5625, 360px)); width: min(100%, clamp(318px, (100svh - 236px) * .5625, 360px)); margin-inline: auto; }
 flick-video { --flick-ground: var(--panel); --flick-ink: var(--ink); --flick-soft: var(--soft); --flick-line: var(--line); --flick-empty: var(--well); --flick-accent: #38BDF8; --flick-on-accent: #1F1235; --flick-radius: 20px; --flick-font: 'Space Grotesk', system-ui, sans-serif; }
 
 /* ---- The ship takes it away ---- */
@@ -175,7 +175,7 @@ flick-video { --flick-ground: var(--panel); --flick-ink: var(--ink); --flick-sof
   .sec { padding: 96px 0 130px; }
   .halves { grid-template-columns: 1fr 1fr; }
   .nots { grid-template-columns: repeat(3, 1fr); }
-  .with { grid-template-columns: minmax(0, 1fr) 318px; gap: 72px; align-items: center; }
+  .with { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(28px, 5vw, 80px); align-items: center; }
   .farewell { padding: 72px 0 40px; }
 }
 @media (min-width: 1200px) { body { font-size: 18px; } .lead { font-size: 21px; } .part .control { max-width: 480px; } }

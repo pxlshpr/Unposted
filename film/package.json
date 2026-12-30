@@ -1,0 +1,17 @@
+{
+  "name": "unposted-film",
+  "version": "0.1.0",
+  "description": "The film that explains Unposted: the tool's own stage, a picture at a time, put together by Remotion.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "make": "node make.mjs"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.547",
+    "@remotion/renderer": "4.0.547",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.547"
+  }
+}
