@@ -13,6 +13,7 @@ const INSTEAD = `.slot > .shade, .slot > .rim, .slot > .hair { display: none !im
 .slot * { box-shadow: none !important; }
 .slot > .press { border: 2px solid #3a3b3f; }
 .tabs .glass { border: .6px solid var(--rim); }
+.dots.own { display: none !important; }
 .short .tabs .glass, .android-ui .tabs .glass { border: 0; border-top: .5px solid var(--line); }
 .kinds span.on { background: linear-gradient(var(--ink), var(--ink)) 0 100% / 100% 1.5px no-repeat; }`;
 let styles;

@@ -41,6 +41,12 @@ cpSync(BAKERY, posts, { recursive: true });
 writeFileSync(join(posts, 'unposted.json'), JSON.stringify({ ...JSON.parse(readFileSync(join(BAKERY, 'unposted.json'))), hello: 'Tap these to see each one.', checks: false }));
 await write({ where: [posts], out: join(site, 'posts'), address: 'https://example.com/posts' });
 
+// posts, and what isn't for Instagram beside them: one that has both, one that is only a post, one that is only a poster, of two pictures
+const shop = mkdtempSync(join(tmpdir(), 'unposted-shop-'));
+for (const f of ['tide-post.png', 'tide-story.png', 'seven-post.png', 'three-loaves-post-1.png']) cpSync(join(BAKERY, f), join(shop, f));
+writeFileSync(join(shop, 'unposted.json'), JSON.stringify({ title: 'Shop', pictures: 'Posters', designs: [{ id: 'tide', name: 'Low tide', note: 'The sun', picture: { files: 'tide-story.png', note: 'For the door' } }, { id: 'seven', name: 'Seven' }, { id: 'sign', name: 'The sign', picture: ['seven-post.png', 'three-loaves-post-1.png'] }], pairs: [{ a: 'tide', b: 'seven', why: 'Which?' }] }));
+const things = await serve({ where: [shop] }), SHOP = `http://127.0.0.1:${things.port}/`;
+
 /* ---- Helpers that run in the page ---- */
 const IN = (slow) => {
   window.__bad = [];
@@ -366,6 +372,51 @@ const CHECKS = {
     await p.tap('#strip [data-id="tide"]');
     await p.waitForTimeout(1800);
     assert.equal(await up(), '');
+  },
+
+  async 'what isn’t for Instagram stands by itself, on a tab of its own'({ open }) {
+    const p = await open(`${SHOP}#a=tide&s=picture`, PHONE), at = () => p.evaluate(() => { const v = unposted.views[0], s = unposted.state; return { a: s.a, s: s.screen, picks: s.picks.join(), framed: v.framed, tab: document.querySelector('#screens .on').textContent, row: [...document.querySelectorAll('#strip .thumb')].map((t) => t.dataset.id).join(), note: document.getElementById('note').textContent, star: document.getElementById('star').getAttribute('aria-pressed'), said: document.querySelector('#toast.up')?.textContent ?? '' }; });
+    const go = async (what) => { await p.tap(what); await p.evaluate(() => rest()); return at(); };
+    assert.deepEqual(await at(), { a: 'tide', s: 'picture', picks: '', framed: false, tab: 'Posters', row: 'tide,sign', note: 'For the door', star: 'false', said: '' });
+    let a = await go('#star');
+    assert.deepEqual([a.picks, a.star, a.said], ['tide/picture', 'true', 'Picked: Low tide (Posters)']);
+    a = await go('#screens [data-s="home"]');
+    assert.deepEqual([a.a, a.framed, a.row, a.star], ['tide', true, 'tide,seven', 'false'], 'its post in the feed, which wasn’t picked');
+    a = await go('#strip [data-id="seven"]');
+    a = await go('#screens [data-s="picture"]');
+    assert.deepEqual([a.a, a.s, a.framed], ['tide', 'picture', false], 'the seven has none: then it is the first that has');
+    // the settings say nothing of a device, and the questions about posts aren't asked here
+    await p.tap('#open');
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#inside > section')].map((s) => s.dataset.is)), ['snap', 'picks', 'foot']);
+    assert.match(await p.textContent('#inside [data-is="picks"]'), /Low tide \(Posters\)/);
+    await p.tap('#shut');
+    // several pictures of one thing, and its dots
+    a = await go('#strip [data-id="sign"]');
+    assert.equal(a.note, '2 pictures, 1080 × 1350');
+    const dots = () => p.evaluate(() => [...document.querySelectorAll('.slot:not([hidden]) .dots.own i')].map((i) => i.className).join('|'));
+    assert.equal(await dots(), 'on|');
+    await p.evaluate(async () => { const s = document.querySelector('.slot:not([hidden]) .swipe'); s.scrollLeft = s.clientWidth; await new Promise((r) => setTimeout(r, 300)); });
+    assert.equal(await dots(), '|on');
+    // two of them beside each other, and one that is gone when the feed has nothing of it
+    await go('#compare');
+    a = await go('#ab [data-side="both"]');
+    assert.deepEqual(await p.evaluate(() => unposted.views.map((v) => [v.root.hidden, v.framed])), [[false, false], [false, false]]);
+    a = await go('#screens [data-s="story"]');
+    assert.deepEqual([a.a, a.framed, await p.evaluate(() => unposted.state.b)], ['tide', true, '']);
+    // an address without a screen opens it where there is something of it
+    for (const [hash, is] of [['#a=sign', ['sign', 'picture']], ['#a=seven&s=picture', ['seven', 'home']]]) {
+      await p.goto('about:blank');
+      await p.goto(`${SHOP}${hash}`);
+      await ready(p);
+      a = await at();
+      assert.deepEqual([a.a, a.s, a.said], [...is, ''], hash);
+      assert.equal(a.picks, 'tide/picture', 'what was picked is kept');
+    }
+    // six names beside each other on a small phone
+    await p.setViewportSize({ width: 360, height: 640 });
+    assert.ok(await p.evaluate(() => { const s = document.getElementById('screens'); return s.children.length === 7 && s.scrollWidth <= s.clientWidth && [...s.querySelectorAll('button')].every((b) => b.offsetHeight < 50 && b.scrollWidth <= b.clientWidth); }), 'they stand in one line');
+    const q = await open(TOOL, PHONE);
+    assert.ok(!(await q.evaluate(() => document.querySelector('#screens [data-s="picture"]'))), 'without any there is no tab for them');
   },
 
   async 'closer with a trackpad, a key, without movement, and in a picture that is saved it is whole'({ open }) {
@@ -743,8 +794,9 @@ await Promise.all(engines.map(async (engine) => {
   await b.close();
 }));
 tool.close();
+things.close();
 web.close();
 web.closeAllConnections?.();
-rmSync(site, { recursive: true, force: true });
+for (const dir of [site, shop]) rmSync(dir, { recursive: true, force: true });
 console.log(wrong ? `${wrong} wrong` : 'All of it is right');
 process.exit(wrong ? 1 : 0);

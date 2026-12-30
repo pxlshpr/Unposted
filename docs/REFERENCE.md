@@ -74,8 +74,9 @@ It lies in the folder. All of it is optional, and paths are from the folder.
   "account": { "name": "lowtide.bakery", "title": "Low Tide Bakery", "place": "Quay Street", "bio": "Bread on Sundays, till it’s gone.", "link": "lowtide.example", "posts": 48, "followers": 1204, "following": 87 },
   "sticker": { "text": "ORDER", "y": 0.93 },
   "caption": "Bread at low tide. Sundays from 7, till it’s gone.\n\n#bakery #sourdough",
+  "pictures": "Posters",
   "designs": [
-    { "id": "tide", "name": "Low tide", "note": "The loaf as the sun", "post": "tide-post.png", "story": "tide-story.png" },
+    { "id": "tide", "name": "Low tide", "note": "The loaf as the sun", "post": "tide-post.png", "story": "tide-story.png", "picture": { "files": "poster.png", "note": "For the door" } },
     { "id": "three", "name": "Three loaves", "post": ["three-loaves-post-1.png", "three-loaves-post-2.png", "three-loaves-post-3.png"] },
     { "id": "waves", "name": "Waves", "note": "The same, moving", "reel": "waves-reel.mp4" }
   ],
@@ -92,6 +93,7 @@ It lies in the folder. All of it is optional, and paths are from the folder.
 | `ago` | `"2 hours ago"` |
 | `sticker` | the link sticker on every story: `"ORDER"`, or `{ "text", "x", "y" }` with its middle as shares of the picture |
 | `designs` | what is shown, in this order, and nothing else. Without it, whatever is in the folder |
+| `pictures` | what the tab is called on which the `picture` of a design is seen: `"T-shirts"`. Without it, "As it is" |
 | `pairs` | two designs that are worth putting side by side, and `why` |
 | `start` | the view it begins with, `"#a=tide&s=story"`, when the address has none |
 | `picks` | designs that are picked already |
@@ -101,6 +103,10 @@ It lies in the folder. All of it is optional, and paths are from the folder.
 
 **One of the `designs`** has an `id`, and if you like a `name`, a `note` (a line under the name), a `caption` (words, or the name of a `.txt`), a `sticker` and `counts` of its own. `post`, `story` and `reel` are a file each, or a list of files to swipe through. What isn't said is found by [the names](#the-folder), so `{ "id": "tide", "name": "Low tide" }` is enough for a design that lies there as `tide-post.png`. When its folder is called otherwise than its `id`, `folder` says how.
 
+### Not for Instagram
+
+What isn’t for Instagram can be looked at beside the posts: a poster, a shirt, a flyer, a page. That is a design's `picture`: a file, a list of them to swipe through, or `{ "files": …, "note": … }` when what is said of the post doesn't go for the shirt. It stands there as it is, without a device and without Instagram, on a tab of its own, and can be compared, looked at closely and picked like a post. A design may have both, or only a `picture`. The star is for the shirt alone there: it is kept as `tide/picture`. No file name says that something is a picture of this kind, only `unposted.json` does.
+
 ## The address
 
 The page's address always holds what is seen. Send it, and it opens like that. All of it stands behind the `#`, and only what differs from the first design in the feed of an iPhone.
@@ -109,14 +115,14 @@ The page's address always holds what is seen. Send it, and it opens like that. A
 | --- | --- |
 | `a`, `b` | a design, and another one to compare it with |
 | `v` | which of the two is seen: `a`, `b` or `both` |
-| `s` | `home` the feed, `post` opened from a link, `story`, `grid` the profile, `reel` |
+| `s` | `home` the feed, `post` opened from a link, `story`, `grid` the profile, `reel`; `picture`, what [isn't for Instagram](#not-for-instagram) |
 | `on` | the device: see below |
 | `t` | `light` or `dark`. Without it, as the reader's own device is |
 | `frame=0` | without the device around the screen |
 | `insta=0` | without Instagram's screen. With both of these: nothing but the picture |
 | `marks=1` | with marks on what gets covered |
 | `bleed` | room at the edge: `tide/post:8:edge`. More than one with commas between |
-| `picks` | what is picked: `tide,seven` |
+| `picks` | what is picked: `tide,seven`, or `tide/picture` for only that |
 
 `bleed` is a design's id, `/`, the kind (`post`, `story`, `reel`), then with `:` between them: how much room in percent (0 to 40), what it is made of (`edge`, `mirror`, `colour`, `blur`), where the picture leans to (`50:50` is the middle, `50:100` the foot), and the shape it gets (`4_5`, `3_4`, `1_1`, `9_16`). What is missing from the end is as it would be.
 
@@ -140,7 +146,7 @@ The page's address always holds what is seen. Send it, and it opens like that. A
 | --- | --- |
 | ← → | the design before, the next one |
 | C | compare two. Space goes from one to the other, B shows both |
-| 1 to 5 | feed, opened, story, grid, reel |
+| 1 to 6 | the tabs, one after the other: feed, opened, story, grid, reel, what isn't for Instagram |
 | F, I, D, M | the device, Instagram's screen, dark, marks |
 | S | pick this one |
 | Z | closer, and all of it again |
@@ -174,7 +180,7 @@ npx github:pxlshpr/Unposted ./posts --picture shots/
 npx github:pxlshpr/Unposted ./posts --picture shots/ --view "on=android&t=dark"
 ```
 
-With a file, it is the view that `--view` says. With a folder (it ends in `/`, or is there already), one picture of every design in every place it is made for, called `tide-story-iphone.png`; `--view` then says how all of them are seen, unless it names a design or a screen itself.
+With a file, it is the view that `--view` says. With a folder (it ends in `/`, or is there already), one picture of every design in every place it is made for, called `tide-story-iphone.png` (`tide-picture.png` when it isn't for Instagram); `--view` then says how all of them are seen, unless it names a design or a screen itself.
 
 - `--ground`: what is behind the device. `white` (as it is), `black`, `own` (the colour at the picture's edge), any CSS colour, or `none` for nothing.
 - `--at`: where a film stands, in seconds. 1, unless you say it.

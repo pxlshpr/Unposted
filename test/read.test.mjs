@@ -52,6 +52,22 @@ test('unposted.json chooses, names and orders, and finds files by the names of a
   assert.deepEqual([l.pairs.length, l.counts, l.picks, l.checks], [1, { likes: 9, comments: 18, reposts: 31, sends: 46 }, ['swipe'], false]);
 });
 
+test('what isn’t for Instagram is what unposted.json says is a picture, and nothing else', async () => {
+  put('tide-post.png');
+  put('bag.png');
+  put('sign/front.png');
+  put('sign/back.png');
+  say({ pictures: 'Shop', designs: [{ id: 'tide', note: 'The sun', picture: { files: 'bag.png', note: 'To carry it home' } }, { id: 'door', picture: ['sign/front.png', 'sign/back.png'] }, { id: 'none', picture: [] }] });
+  const l = await read([top]), all = (d) => [d.id, d.note, files(d), d.picture?.files.map((f) => f.src), d.picture?.note];
+  assert.equal(l.pictures, 'Shop');
+  assert.deepEqual(l.designs.map(all), [['tide', 'The sun', { post: ['tide-post.png'] }, ['bag.png'], 'To carry it home'], ['door', '', {}, ['sign/front.png', 'sign/back.png'], undefined]]);
+  rmSync(join(top, 'unposted.json'));
+  const plain = await read([top]);
+  assert.deepEqual([plain.pictures, plain.designs.some((d) => d.picture)], ['', false], 'without it every picture is a post or a story');
+  say({ designs: [{ id: 'x', picture: { files: 'gone.png' } }] });
+  await assert.rejects(read([top]), /"gone.png", in unposted.json, isn't there/);
+});
+
 test('what is wrong in it is said in words', async () => {
   put('a.png');
   for (const [post, says] of [['b.png', /"b.png", in unposted.json, isn't there/], ['../a.png', /outside the folder/], ['/etc/hosts', /outside the folder/], ['unposted.json', /is no picture or film/]]) {

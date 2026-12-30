@@ -41,6 +41,9 @@
 .ig .dots { display: flex; gap: 4px; justify-content: center; height: 6px; margin: 12px 0 -14px; }
 .ig .dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--line); }
 .ig .dots i.on { background: #4a5df9; }
+.ig .dots.own { position: absolute; left: 50%; bottom: 14px; margin: 0; padding: 6px 8px; height: auto; border-radius: 9px; background: rgba(0, 0, 0, .42); transform: translateX(-50%); pointer-events: none; }      /* of several pictures that stand by themselves: ours, and seen on any of them */
+.ig .dots.own i { background: rgba(255, 255, 255, .5); }
+.ig .dots.own i.on { background: #fff; }
 
 .cap .more { color: var(--soft); }
 

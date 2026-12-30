@@ -15,6 +15,7 @@ export const SCREENS = [
   { id: 'story', name: 'Story', shows: 'story', says: 'As a story' },
   { id: 'grid', name: 'Grid', shows: 'post', says: 'On the profile, cut to 3 by 4' },
   { id: 'reel', name: 'Reel', shows: 'reel', says: 'As a reel' },
+  { id: 'picture', name: 'As it is', shows: 'picture', says: 'Without Instagram: just as it is' },      // what isn't for Instagram: a shirt, a poster. unposted.json says what its tab is called
 ];
 
 export const safe = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -168,7 +169,7 @@ const aside = (c) =>
   `<aside class="aside"><div>${blurFace(5, 44)}<span><b>you</b><small>Your name</small></span></div><h6>Suggested for you</h6>${[1, 2, 4, 6].map((i) => `<div>${blurFace(i, 44)}<span><b>${NAMES[i]}</b><small>Suggested for you</small></span><em>Follow</em></div>`).join('')}</aside>`;
 
 export function draw(screen, c) {
-  if (screen === 'bare') return '<div class="ig"><div class="pic" data-hero style="position:absolute;inset:0"></div></div>';
+  if (screen === 'bare' || screen === 'picture') return `<div class="ig"><div class="pic" data-hero style="position:absolute;inset:0"></div>${screen === 'picture' && c.media.many > 1 ? `<div class="dots own">${'<i></i>'.repeat(c.media.many)}</div>` : ''}</div>`;
   if (screen === 'home') return home(c);
   if (screen === 'grid') return grid(c);
   if (screen === 'story') return story(c);

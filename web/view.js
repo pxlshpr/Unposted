@@ -478,7 +478,7 @@ export class View {
   #dots() {
     const i = this.#at(), n = this.face?.files.length ?? 1, h = this.layer?.hero, b = h?.querySelector('.badge');
     if (b) b.textContent = `${i + 1}/${n}`;
-    h?.closest('.card')?.querySelectorAll('.dots i').forEach((e, k) => e.classList.toggle('on', k === i));
+    (h?.closest('.card') ?? h?.parentElement)?.querySelectorAll('.dots i').forEach((e, k) => e.classList.toggle('on', k === i));
   }
 
   /** The film in it goes on. One that has only just been put there reads what it is given a moment later. */

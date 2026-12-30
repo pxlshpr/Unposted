@@ -35,6 +35,11 @@ test('which pictures, and what they are called', async () => {
   assert.deepEqual(await views('', { designs: [{ id: 'one', story: { files: [{ src: 'one.png' }] } }] }), ['a=one&s=story']);
   assert.deepEqual(await names({ picture: 'shots/', view: 's=reel&on=duo' }), ['shots/waves-reel-duo.png']);
   assert.deepEqual(await Promise.all([{}, { ground: 'none' }, { ground: '#f4f1ea' }].map(async (g) => (await wanted({ picture: 'x.png', ...g }, list))[0].ground)), ['white', '', '#f4f1ea']);
+  // what isn't for Instagram has a picture of its own, and no device in its name
+  const one = { files: [{ src: 'x.png' }] }, shop = { designs: [{ id: 'tide', post: one, picture: one }, { id: 'sign', picture: one }, { id: 'seven', post: one }] };
+  assert.deepEqual((await wanted({ picture: 'shots/' }, shop)).map((w) => w.file), ['shots/tide-home-iphone.png', 'shots/tide-picture.png', 'shots/sign-picture.png', 'shots/seven-home-iphone.png']);
+  assert.deepEqual([await views('a=sign', shop), await views('s=picture', shop), await views('s=picture&a=tide', shop)], [['a=sign&s=picture'], ['s=picture&a=tide'], ['s=picture&a=tide']]);
+  for (const [view, says] of [['a=seven&s=picture', /“seven” has nothing for the screen “picture”/], ['a=sign&s=story', /“sign” has nothing for the screen “story”/]]) await assert.rejects(views(view, shop), says);
   await assert.rejects(wanted({ picture: 'x.webp' }, list), /\.png or a \.jpg/);
   await assert.rejects(wanted({ picture: 'x.png', at: 'soon' }, list), /seconds/);
 });
@@ -86,7 +91,7 @@ test('the page as plain files: all of it, nothing of the folder’s own names, a
   for (const f of readdirSync(join(out, page), { recursive: true }).filter((f) => statSync(join(out, page, f)).isFile()).sort()) mark.update(f).update(readFileSync(join(out, page, f)));
   assert.equal(page, `page-${mark.digest('hex').slice(0, 8)}`, 'its name is made of everything in it, so that a browser may keep it for good');
 
-  writeFileSync(join(posts, 'unposted.json'), JSON.stringify({ ...JSON.parse(readFileSync(join(BAKERY, 'unposted.json'))), title: 'Two "of" them <b>', caption: '</script><script>alert(1)</script>', hello: 'Tap these', checks: false, designs: [{ id: 'tide', post: 'tide-post.png' }, { id: 'seven', post: 'seven-post.png' }], pairs: [] }));
+  writeFileSync(join(posts, 'unposted.json'), JSON.stringify({ ...JSON.parse(readFileSync(join(BAKERY, 'unposted.json'))), title: 'Two "of" them <b>', caption: '</script><script>alert(1)</script>', hello: 'Tap these', checks: false, designs: [{ id: 'tide', post: 'tide-post.png' }, { id: 'seven', post: 'seven-post.png', picture: { files: 'three-loaves-post-1.png', note: 'For the door' } }], pairs: [], pictures: 'Posters', start: '#a=seven&s=picture' }));
   writeFileSync(join(out, 'CNAME'), 'example.com');
   await write({ where: [posts], out });
   const now = readdirSync(out).sort();
@@ -94,7 +99,9 @@ test('the page as plain files: all of it, nothing of the folder’s own names, a
   assert.match(readFileSync(join(out, 'index.html'), 'utf8'), /<title>Two &quot;of&quot; them &lt;b&gt;<\/title>/);
   const again = inPage();
   assert.deepEqual([again.hello, again.checks, again.designs.map((d) => d.caption)], ['Tap these', false, Array(2).fill('</script><script>alert(1)</script>')]);
-  assert.deepEqual(readdirSync(join(out, now.find((f) => f.startsWith('page-')), 'files')).map((f) => f.split('.')[0]), ['seven-post', 'seven-story', 'tide-post', 'tide-story'], 'what was taken out is gone from the page');
+  assert.deepEqual(readdirSync(join(out, now.find((f) => f.startsWith('page-')), 'files')).map((f) => f.split('.')[0]), ['seven-picture', 'seven-post', 'seven-story', 'tide-post', 'tide-story'], 'what was taken out is gone from the page');
+  assert.deepEqual([again.pictures, again.designs[1].picture.note], ['Posters', 'For the door']);
+  assert.match(readFileSync(join(out, 'index.html'), 'utf8'), /<link rel="preload" as="image" href="files\/seven-picture\.\w+"/);
 
   mkdirSync(join(top, 'theirs'));
   writeFileSync(join(top, 'theirs/index.html'), 'theirs');

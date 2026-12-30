@@ -46,7 +46,7 @@ test('the examples of unposted.json can be read', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'unposted-papers-'));
   try {
     cpSync(join(top, 'examples/bakery'), dir, { recursive: true });
-    for (const [as, of] of [['rye.png', 'three-loaves-post-1.png'], ['wheat.png', 'three-loaves-post-2.png'], ['seed.png', 'three-loaves-post-3.png'], ['waves.mp4', 'waves-reel.mp4'], ['face.png', 'tide-post.png']]) cpSync(join(dir, of), join(dir, as));
+    for (const [as, of] of [['rye.png', 'three-loaves-post-1.png'], ['wheat.png', 'three-loaves-post-2.png'], ['seed.png', 'three-loaves-post-3.png'], ['waves.mp4', 'waves-reel.mp4'], ['face.png', 'tide-post.png'], ['poster.png', 'tide-story.png']]) cpSync(join(dir, of), join(dir, as));
     for (const s of [REFERENCE, LLMS]) {
       const [json] = blocks(s, 'json');
       writeFileSync(join(dir, 'unposted.json'), json);

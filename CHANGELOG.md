@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- **Not only posts.** A design can have a `picture` in `unposted.json`: a poster, a shirt, a flyer. It stands there as it is, without a device and without Instagram, on a tab that `pictures` gives a name. It can be compared, looked at closely and picked like a post.
+- The tabs stay in one line on a small phone, and can be pushed along when there is no room for all of them.
+
 ## 0.2.0
 
 - **Closer.** Double-tap a spot and it comes close enough to read. One finger moves it about, and a second double tap brings all of it back. Tap twice and leave the finger there, and you choose the size yourself. Two designs come closer together and show the same spot.
