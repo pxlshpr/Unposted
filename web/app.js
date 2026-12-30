@@ -33,7 +33,7 @@ const dark = () => S.dark ?? (dusk || matchMedia('(prefers-color-scheme: dark)')
 function where() {
   if (full || S.on === 'own') {
     const w = innerWidth, h = innerHeight, phone = w < 700;
-    return { id: 'own', name: 'This screen', kind: phone ? 'phone' : w < 1200 ? 'tablet' : 'desktop', w, h, top: phone ? 8 : 0, corner: 0, edge: 0, short: phone && h / w < 1.9, bareTop: true };
+    return { id: 'own', name: 'This screen', kind: phone ? 'phone' : w < 1200 ? 'tablet' : 'desktop', w, h, top: phone ? 8 : 0, corner: 0, edge: 0, short: phone && h / w < 1.9, ownTop: true };
   }
   return device(S.on);
 }
@@ -457,7 +457,11 @@ function tell(words, by) {
 }
 function hush() { $('says').hidden = true; hushed = true; }
 
-function whole(on) { full = on; if (on) up(false); draw(); }
+/** The whole of this screen is Instagram's. What is ours (the way back, A and B) goes after a moment, and is there again at every touch. */
+let hides;
+function whole(on) { full = on; if (on) up(false); draw(); ours(); }
+function ours() { document.body.classList.remove('hushed'); clearTimeout(hides); if (full) hides = setTimeout(() => document.body.classList.add('hushed'), 2600); }
+for (const n of ['pointerdown', 'pointermove']) addEventListener(n, () => { if (full) ours(); }, true);
 
 const ACT = {
   on: (v) => set({ on: v }), frame: () => set({ frame: !S.frame }), chrome: () => set({ chrome: !S.chrome }), dark: (v) => set({ dark: v === 'dark' }), marks: () => set({ marks: !S.marks }),

@@ -116,8 +116,10 @@ body.drop::after { content: "Let go, and it’s in. It stays in your browser."; 
 
 /* ---- Full: only the post, on this very screen ---- */
 body.full .top, body.full .screens, body.full .strip-of, body.full .panel { display: none !important; }
-body.full .ab { position: fixed; z-index: 9; left: 0; right: 0; bottom: 12px; width: max-content; max-width: calc(100% - 100px); margin: 0 auto; }
+body.full .ab { position: fixed; z-index: 9; left: 12px; right: 68px; bottom: calc(12px + var(--foot-room)); width: max-content; max-width: calc(100% - 80px); margin: 0 auto; }
 #back { position: fixed; z-index: 9; right: 12px; bottom: calc(12px + var(--foot-room)); background: var(--ink); color: var(--ground); }
+.full #back, .full .ab { transition: opacity .4s; }
+.full.hushed #back:not(:focus-visible), .full.hushed .ab { opacity: 0; pointer-events: none; }
 
 /* ---- A wide window: the posts down the left, the settings always there on the right ---- */
 @media (min-width: 900px) {

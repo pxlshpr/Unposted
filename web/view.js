@@ -23,7 +23,7 @@ export function scene(o) {
   const storyTop = !phone || small || d.strip ? 0 : d.top + Math.max(0, Math.min(6, d.h - d.top - tall916 - 96.4));
   const media = o.item ? { ratio: `${o.item.w} / ${o.item.h}`, many: o.item.files.length } : { ratio: '4 / 5', many: 1 };
   return {
-    html: draw(o.screen, { kind: d.kind, w: d.w, h: d.h, top: d.top, strip: d.strip, wide: d.wide, android: d.android, media, time: o.time ?? '9:41', account: o.account, caption: o.caption, counts: o.counts, ago: o.ago, sticker: o.sticker, parts: o.parts ?? 1, tiles: o.tiles ?? [] }),
+    html: draw(o.screen, { kind: d.kind, w: d.w, h: d.h, top: d.top, strip: d.strip, wide: d.wide, android: d.android, media, time: d.ownTop ? '' : o.time ?? '9:41', account: o.account, caption: o.caption, counts: o.counts, ago: o.ago, sticker: o.sticker, parts: o.parts ?? 1, tiles: o.tiles ?? [] }),
     cls: `layer ${o.dark ? 'dark' : 'light'} ${d.cut === 'browser' ? 'browser' : ''} ${d.layout ?? ''} ${small ? 'short' : ''} ${d.android ? 'android-ui' : ''} ${o.chrome ? '' : 'bare'}`,
     vars: `--foot:${small ? 64 : d.android ? 88 : 83}px;--story-top:${storyTop}px;--status-side:${d.w > 380 && phone ? 34 : 14}px;--status-dip:${d.cut === 'island' ? 3 : 0}px;`,
   };
@@ -50,7 +50,7 @@ function arrive(e, d) {
   const s = e.querySelector('.home .scroll'), card = e.querySelector('.card.ours');
   if (!s || !card || d.kind === 'desktop') return;
   const y = (n) => { let at = 0; for (; n && n !== s; n = n.offsetParent) at += n.offsetTop; return at; };
-  const top = d.strip ? 0 : d.top, foot = d.strip || d.kind === 'tablet' ? 0 : d.short ? 50 : d.android ? 72 : 84, acts = card.querySelector('.acts'), end = y(acts) + acts.offsetHeight;
+  const top = d.strip || d.ownTop ? 0 : d.top, foot = d.strip || d.kind === 'tablet' ? 0 : d.short ? 50 : d.android ? 72 : 84, acts = card.querySelector('.acts'), end = y(acts) + acts.offsetHeight;
   const tray = e.querySelector('.home .tray');
   s.scrollTop = [0, tray ? y(tray) - top : 0, y(card) - top].find((at) => end - at <= d.h - foot) ?? y(card) - top;
 }

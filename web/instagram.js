@@ -52,7 +52,7 @@ const blurFace = (i, size, cls = '') => `<span class="face ${cls}" style="--s:${
 
 /* ---- The bar at the top of the phone ---- */
 export function status(c, over = false) {
-  if (c.kind === 'desktop' || c.strip || !c.top) return '';
+  if (c.kind === 'desktop' || c.strip || !c.top || !c.time) return '';
   return `<div class="status ${over ? 'over' : ''} ${c.android ? 'android' : ''}" data-k="status" style="height:${c.top}px"><b>${c.time}</b><span>${icon('signal', 19)}${icon('wifi', 18)}${icon('battery', 27)}</span></div>`;
 }
 

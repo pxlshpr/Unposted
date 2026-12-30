@@ -92,6 +92,22 @@ const CHECKS = {
     await Promise.all([['post', 'story'], ['grid', 'reel'], ['home']].map(async (l) => { for (const s of l) await go(s); }));
   },
 
+  async 'the whole of a phone’s own screen: no clock of ours on it, and the way back at a touch'({ open }) {
+    const p = await open(`${TOOL}#a=tide&b=seven`, PHONE), ours = () => p.evaluate(() => [...document.querySelectorAll('#back, .ab')].map((e) => Math.round(getComputedStyle(e).opacity * 100)));
+    await p.tap('#full');
+    await p.evaluate(() => rest());
+    assert.deepEqual(await p.evaluate(() => { const v = views()[0], { x, y, w, h } = v.body.at; return [[x, y, w, h].map(Math.round), !!v.layer.el.querySelector('.status'), Math.round(v.layer.el.querySelector('.card.ours').getBoundingClientRect().top)]; }), [[0, 0, 402, 760], false, 0]);
+    assert.deepEqual(await ours(), [100, 100]);
+    await p.waitForFunction(() => getComputedStyle(document.getElementById('back')).opacity === '0');
+    assert.deepEqual(await ours(), [0, 0]);
+    await p.touchscreen.tap(200, 300);                                                   // the picture: the other one of the two, and what is ours is there again
+    await p.waitForFunction(() => getComputedStyle(document.getElementById('back')).opacity === '1');
+    assert.equal((await state(p)).side, 'b');
+    await p.tap('#back');
+    await p.evaluate(() => rest());
+    assert.deepEqual(await p.evaluate(() => [views()[0].dev.id, document.body.className.includes('full'), document.querySelector('#screens').getClientRects().length]), ['iphone', false, 1]);
+  },
+
   async 'a folder with nothing in it yet, and then the first post'({ open }) {
     const dir = mkdtempSync(join(tmpdir(), 'unposted-empty-')), none = await serve({ where: [dir] });
     try {
