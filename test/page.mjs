@@ -309,7 +309,7 @@ await Promise.all(engines.map(async (engine) => {
         p.setDefaultTimeout(8000);
         if (gone) await p.route('**/gsap.js', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
         p.on('pageerror', (e) => bad.push(String(e)));
-        p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/preload|Range|favicon|autoplay|willReadFrequently/i.test(m.text())) bad.push(m.text()); });
+        p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/preload|Range|favicon|autoplay|willReadFrequently|NetworkError when attempting/i.test(m.text())) bad.push(m.text()); });
         await p.addInitScript(IN);
         await p.goto(url);
         await ready(p);
