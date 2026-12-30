@@ -196,7 +196,7 @@ function tile(item) {
       await i.decode();
       const c = bleed(i, item.bleed ?? {}, 420);
       little.set(id, URL.createObjectURL(await blob(c, 'image/jpeg', 0.88)));
-      for (const t of $('strip').querySelectorAll('img')) if (t.dataset.of === id) t.src = little.get(id);
+      for (const t of $('strip').querySelectorAll('img')) if (t.dataset.of === id) { t.src = little.get(id); shows.set(t.closest('.thumb').dataset.id, t.src); }
     }).catch(() => little.delete(id));
   }
   return little.get(id);

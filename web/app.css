@@ -43,6 +43,7 @@ a.brand::after { content: ""; position: absolute; inset: -9px; }                
 .thumb { position: relative; flex: none; display: block; text-align: left; }
 .thumb .shot { position: relative; display: block; height: var(--tall); width: calc(var(--tall) * var(--ratio, .8)); overflow: hidden; background: var(--well); clip-path: var(--pix); }
 .thumb .shot img, .thumb .shot video { position: absolute; inset: 0; display: block; height: 100%; width: 100%; object-fit: cover; }
+.thumb .shot img:not([src]) { visibility: hidden; }                                                /* Chrome draws a broken picture for one that has none yet */
 .at-ring::before, .at-ring::after { content: ""; position: absolute; inset: -6px; background: currentColor; clip-path: var(--pix); }
 .at-ring::after { inset: -3px; background: var(--ground); }
 .at-ship { z-index: 2; }

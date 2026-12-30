@@ -225,6 +225,15 @@ const CHECKS = {
     assert.ok(await p.evaluate(() => document.querySelectorAll('#a .marks .bad').length > 0));
   },
 
+  async 'the row keeps its little pictures until the next ones are made, on a slow line too'({ open }) {
+    const p = await open(TOOL, { ...PHONE, slow: /-story\.png/ }), row = () => p.evaluate(() => [...document.querySelectorAll('#strip .shot img')].map((i) => i.getAttribute('src')));
+    await p.waitForFunction(() => [...document.querySelectorAll('#strip .shot img')].every((i) => i.getAttribute('src')));
+    const were = await row();
+    assert.equal(were.length, 3);
+    assert.equal(await p.evaluate(async () => { unposted.set({ screen: 'story' }); let none = 0; for (const t = performance.now(); performance.now() - t < 500; await new Promise((r) => requestAnimationFrame(r))) none += [...document.querySelectorAll('#strip .shot img')].filter((i) => !i.getAttribute('src')).length; return none; }), 0);
+    await p.waitForFunction((a) => [...document.querySelectorAll('#strip .shot img')].slice(0, 2).every((i, n) => i.getAttribute('src') && i.getAttribute('src') !== a[n]), were);
+  },
+
   async 'one to swipe through keeps its place'({ open, engine }) {
     const p = await open(`${TOOL}#a=three`, PHONE);
     await p.evaluate(async () => { const s = document.querySelector('#a .swipe'); s.style.scrollBehavior = 'auto'; s.scrollLeft = s.clientWidth; s.dispatchEvent(new Event('scroll')); await rest(); });
@@ -395,11 +404,12 @@ await Promise.all(engines.map(async (engine) => {
   await Promise.all([1, 2, 3].map(async () => {
     for (let j; (j = jobs.shift()); ) {
       const [name, fn] = j, all = [], bad = [], t = performance.now();
-      const open = async (url, { gone, ...o } = {}) => {
+      const open = async (url, { gone, slow, ...o } = {}) => {
         const c = await b.newContext(engine === 'firefox' ? { ...o, isMobile: undefined } : o), p = await c.newPage();
         all.push(c);
         p.setDefaultTimeout(8000);
         if (gone) await p.route('**/gsap.js', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
+        if (slow) await p.route(slow, async (r) => { await wait(1300); await r.continue().catch(() => {}); });
         p.on('pageerror', (e) => bad.push(String(e)));
         p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/preload|Range|favicon|autoplay|willReadFrequently|NetworkError when attempting/i.test(m.text())) bad.push(m.text()); });
         await p.addInitScript(IN);
