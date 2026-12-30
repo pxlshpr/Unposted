@@ -380,6 +380,8 @@ const CHECKS = {
     await p.waitForURL(SITE);
     await p.waitForFunction(() => window.unposted?.list?.yours);
     assert.deepEqual(await p.evaluate(() => unposted.list.designs.map((d) => d.name)), ['Menu']);
+    await p.tap('#brand');                                                               // and the tool's mark leads back to the page
+    await p.waitForURL(ABOUT);
   },
 };
 

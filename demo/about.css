@@ -29,6 +29,8 @@
 .dusk .c-purple { --ground: #2C1554; --head: #C084FC; --soft: #DAB9FE; --well: #442F69; --line: #6F47A0; }
 .dusk .c-orange { --ground: #40190A; --head: #FB923C; --soft: #F7C09E; --well: #553327; --line: #944F20; }
 .dusk .c-teal { --ground: #0A3436; --head: #2DD4BF; --soft: #90E1DF; --well: #264A4E; --line: #1A7C74; }
+.dusk .c-gold .go:not(.second) { background: #8A6100; }
+.dusk .farewell .go { background: #0B6FA4; color: #FFFFFF; }
 .dusk .c-space { --ground: #0E0620; --panel: #1C1036; --line: #352359; --well: #1C1036; --box: #1C1036; }
 
 html { -webkit-text-size-adjust: 100%; background: var(--ground); }

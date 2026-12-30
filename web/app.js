@@ -268,7 +268,8 @@ function panel() {
   <button class="go" data-act="save">${icon('save')}Save this picture</button></section>` : ''}
   ${L.pairs.length ? `<section data-is="pairs"><h2>Put side by side</h2><ul class="finds pairs">${L.pairs.map((p, i) => `<li><button data-act="pair" data-v="${i}"><span>${safe(find(p.a).name)} or ${safe(find(p.b).name)}?<small>${safe(p.why ?? '')}</small></span></button></li>`).join('')}</ul></section>` : ''}
   <section data-is="picks">${S.picks.length ? `<h2>Picked</h2><p>${S.picks.map((p) => safe(find(p).name)).join(', ')}</p><button class="go second" data-act="copy-picks">Copy my picks</button>` : ''}
-  ${L.yours ? '' : '<button class="go second" data-act="copy-link">Copy a link to this view</button>'}</section>`);
+  ${L.yours ? '' : '<button class="go second" data-act="copy-link">Copy a link to this view</button>'}</section>
+  <section data-is="foot"><p class="quiet">These screens are drawn by measuring. Instagram has nothing to do with them.${P.own ? ' <a href="about">What Unposted does</a>' : ''}</p></section>`);
   for (const [i, g] of [...$('inside').querySelectorAll('.seg')].entries()) glide(g, 'at-pill', `seg ${g.firstElementChild?.nextElementSibling?.dataset.act ?? i}`);
   const rail = $('inside').querySelector('.devices'), on = rail.querySelector('.on');
   glide(rail, 'at-device', 'devices');
@@ -615,6 +616,6 @@ P.live(() => load());
 import('./flick.js').catch(() => {});
 load().then(() => {
   if (!L.demo || innerWidth >= 900) return;
-  setTimeout(() => { if (!hushed) tell('Put in your own: it stays on this device.', $('strip').querySelector('.mine')); }, 1900);
+  setTimeout(() => { if (!hushed && !$('panel').classList.contains('up')) tell('Put in your own: it stays on this device.', $('strip').querySelector('.mine')); }, 1900);
 }).catch((e) => say(e.message));
 Object.assign(window, { unposted: { get state() { return S; }, get list() { return L; }, get finds() { return finds; }, get views() { return pair.views; }, set, whole, choose, step } });

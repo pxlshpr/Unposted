@@ -93,7 +93,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* Buttons, lists, and what is said for a moment */
 .go { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; margin-top: 14px; border-radius: 12px; background: var(--ink); color: var(--ground); font-size: 24px; line-height: 1; text-align: center; padding: 6px 16px; }
 .go.second { background: var(--well); color: var(--ink); }
-.dusk .go:not(.second) { background: var(--head, var(--sky)); color: var(--night); }                    /* such an extension leaves a bright button bright enough, and makes a pale one grey */
+.dusk .go:not(.second) { background: #0B6FA4; color: #FFFFFF; }                              /* such an extension makes every word pale: so the button is deep, whatever it was */
 .finds { list-style: none; margin: 0; padding: 0; }
 .finds li { border-top: 2px solid var(--line); }
 .finds li:first-child { border-top: 0; }

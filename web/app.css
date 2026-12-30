@@ -8,7 +8,8 @@ body { color: var(--ink); font: 400 15px/20px 'Space Grotesk', system-ui, sans-s
 /* ---- Over it ---- */
 .top, .ab, .screens, .strip-of { z-index: 3; }
 .top { position: relative; display: flex; align-items: center; padding: 7px 6px 5px 14px; min-height: 58px; }
-.brand { flex: none; display: flex; align-items: center; margin-right: 11px; color: inherit; text-decoration: none; }
+.brand { flex: none; position: relative; display: flex; align-items: center; margin-right: 11px; color: inherit; text-decoration: none; }
+a.brand::after { content: ""; position: absolute; inset: -9px; }                                       /* room for a thumb */
 .brand .crew { display: block; width: 34px; height: 34px; }
 .brand b { display: none; }
 .sees .brand .eyes { animation: look 5.2s steps(1) infinite; }                            /* it looks at what it has found */
@@ -66,6 +67,7 @@ body { color: var(--ink); font: 400 15px/20px 'Space Grotesk', system-ui, sans-s
 .inside h2 span { font: 400 14px/18px 'Space Grotesk', system-ui, sans-serif; letter-spacing: 0; color: var(--soft); }
 .inside p { margin: 0 0 10px; }
 .inside p.quiet { color: var(--soft); font-size: 14px; line-height: 19px; }
+.inside p.quiet a { color: var(--ink); font-weight: 500; text-decoration-thickness: 2px; text-underline-offset: 3px; white-space: nowrap; }
 
 .opt { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 54px; width: 100%; padding: 6px 0; text-align: left; font-size: 16px; font-weight: 500; }
 .opt + .opt { border-top: 2px solid var(--line); }

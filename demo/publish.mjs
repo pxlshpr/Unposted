@@ -56,6 +56,7 @@ html = swap(html, '<html lang="en">', '<html lang="en" data-posts="own">');
 html = swap(html, '<title>Unposted</title>', `<title>${SAY.title}</title>\n${head('', SAY)}`);
 if (!hidden) html = swap(html, '<meta name="robots" content="noindex">\n', '');
 html = swap(html, '<link rel="stylesheet" href="look.css">\n<link rel="stylesheet" href="app.css">\n<link rel="stylesheet" href="instagram.css">\n<link rel="stylesheet" href="devices.css">', `<link rel="stylesheet" href="${css}">`);
+html = swap(html, '<span class="brand" id="brand"></span>', '<a class="brand" id="brand" href="about" aria-label="What Unposted does"></a>');
 html = swap(html, 'src="app.js"', `src="${js}"`);
 put('index.html', html);
 let about = text(join(here, 'about.html')).replaceAll('CREW', crew('#38BDF8')).replaceAll('ADDRESS', address);
