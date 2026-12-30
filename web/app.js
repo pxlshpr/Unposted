@@ -10,12 +10,12 @@ import { arrive, covered, render } from './view.js';
 const $ = (id) => document.getElementById(id), root = document.documentElement;
 const own = (d, w = 1.9) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const svg = (inner, n = 24) => `<svg viewBox="0 0 24 24" width="${n}" height="${n}" aria-hidden="true">${inner}</svg>`;
-const STAR = 'M12 3.6l2.6 5.3 5.8.8-4.200 4.100 1 5.800L12 16.900l-5.200 2.700 1-5.800-4.200-4.100 5.800-.8z'.replace(/(\d\.\d)00/g, '$1');
+const STAR = 'M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z';
 const ICON = {
   star: svg(own(STAR)), starred: svg(`<path d="${STAR}" fill="currentColor"/>`),
-  compare: svg(own('M4 5.500h6.500v13H4zM13.500 5.500H20v13h-6.500z'.replace(/(\d\.\d)00/g, '$1'))),
-  settings: svg(own('M4 7.5h9M19 7.5h1M4 16.5h1M11 16.500h9M19 7.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM11 16.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'.replace(/(\d\.\d)00/g, '$1'))),
-  close: svg(own('M6 6l12 12M18 6 6 18', 2)), full: svg(own('M4.500 9V4.500H9M19.500 9V4.500H15M4.500 15v4.500H9M19.500 15v4.500H15'.replace(/(\d\.\d)00/g, '$1'))),
+  compare: svg(own('M4 5.5h6.5v13H4zM13.5 5.5H20v13h-6.5z')),
+  settings: svg(own('M4 7.5h9M19 7.5h1M4 16.5h1M11 16.5h9M19 7.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM11 16.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0z')),
+  close: svg(own('M6 6l12 12M18 6 6 18', 2)), full: svg(own('M4.5 9V4.5H9M19.5 9V4.5H15M4.5 15v4.5H9M19.5 15v4.5H15')),
 };
 for (const [id, i] of [['compare', 'compare'], ['open', 'settings'], ['shut', 'close'], ['full', 'full'], ['star', 'star'], ['back', 'close']]) $(id).innerHTML = ICON[i];
 

@@ -1,0 +1,13 @@
+{
+  "title": "Low Tide Bakery",
+  "account": { "name": "lowtide.bakery", "title": "Low Tide Bakery", "place": "Quay Street", "bio": "Bread on Sundays, till it’s gone.", "link": "lowtide.example", "posts": 48, "followers": 1204, "following": 87 },
+  "sticker": { "text": "ORDER", "y": 0.93 },
+  "caption": "Bread at low tide. Sundays from 7, till it’s gone.\n\n#bakery #sourdough",
+  "designs": [
+    { "id": "tide", "name": "Low tide", "note": "The loaf as the sun", "post": "tide-post.png", "story": "tide-story.png" },
+    { "id": "seven", "name": "Seven sharp", "note": "The hour, as big as it goes", "post": "seven-post.png", "story": "seven-story.png" },
+    { "id": "three", "name": "Three loaves", "note": "One to swipe through", "post": ["three-loaves-post-1.png", "three-loaves-post-2.png", "three-loaves-post-3.png"] },
+    { "id": "waves", "name": "Waves", "note": "The same, moving", "reel": "waves-reel.mp4" }
+  ],
+  "pairs": [{ "a": "tide", "b": "seven", "why": "The place, or the hour?" }]
+}
