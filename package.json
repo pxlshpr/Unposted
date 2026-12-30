@@ -4,22 +4,51 @@
   "description": "See a post before it is posted: your pictures and films in Instagram's own screens, on phones, foldables, tablets and desktops, one against the other.",
   "license": "MIT",
   "author": "Ahmed Ragheb Khalaf (https://pxlshpr.app)",
-  "repository": "https://github.com/pxlshpr/Unposted",
+  "homepage": "https://pxlshpr.app/unposted",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pxlshpr/Unposted.git"
+  },
+  "bugs": "https://github.com/pxlshpr/Unposted/issues",
+  "keywords": [
+    "instagram",
+    "preview",
+    "mockup",
+    "social-media",
+    "post",
+    "story",
+    "reel",
+    "carousel",
+    "safe-zone",
+    "ab-test",
+    "iphone",
+    "foldable",
+    "design",
+    "cli"
+  ],
   "private": true,
   "type": "module",
   "bin": {
     "unposted": "bin/unposted.mjs"
   },
+  "files": [
+    "bin",
+    "lib",
+    "web",
+    "docs/*.md",
+    "llms.txt",
+    "CHANGELOG.md"
+  ],
   "engines": {
     "node": ">=20"
-  },
-  "dependencies": {
-    "gsap": "^3.15.0"
   },
   "scripts": {
     "start": "node bin/unposted.mjs examples/bakery",
     "test": "node --test test/*.test.mjs",
     "test:page": "node test/page.mjs"
+  },
+  "dependencies": {
+    "gsap": "^3.15.0"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",

@@ -92,6 +92,20 @@ const CHECKS = {
     await Promise.all([['post', 'story'], ['grid', 'reel'], ['home']].map(async (l) => { for (const s of l) await go(s); }));
   },
 
+  async 'a folder with nothing in it yet, and then the first post'({ open }) {
+    const dir = mkdtempSync(join(tmpdir(), 'unposted-empty-')), none = await serve({ where: [dir] });
+    try {
+      const p = await open(`http://127.0.0.1:${none.port}/`, { ...WIDE, vacant: true }), seen = () => p.evaluate(() => [...document.querySelectorAll('#empty, .slot, .knob, #inside')].filter((e) => e.getClientRects().length).map((e) => e.id));
+      await p.waitForSelector('#empty b');
+      assert.deepEqual(await seen(), ['empty']);
+      cpSync(join(BAKERY, 'tide-post.png'), join(dir, 'tide.png'));
+      await ready(p);
+      assert.deepEqual(await seen(), ['full', 'a', 'inside']);
+      const { a, screen } = await state(p);
+      assert.deepEqual([a, screen], ['tide', 'home']);
+    } finally { none.close(); rmSync(dir, { recursive: true, force: true }); }
+  },
+
   async 'many things at once end where they should'({ open }) {
     const p = await open(TOOL, WIDE);
     const end = await p.evaluate(async () => {
@@ -432,7 +446,7 @@ await Promise.all(engines.map(async (engine) => {
   await Promise.all([1, 2, 3].map(async () => {
     for (let j; (j = jobs.shift()); ) {
       const [name, fn] = j, all = [], bad = [], t = performance.now();
-      const open = async (url, { gone, slow, ...o } = {}) => {
+      const open = async (url, { gone, slow, vacant, ...o } = {}) => {
         const c = await b.newContext(engine === 'firefox' ? { ...o, isMobile: undefined } : o), p = await c.newPage();
         all.push(c);
         p.setDefaultTimeout(8000);
@@ -442,7 +456,7 @@ await Promise.all(engines.map(async (engine) => {
         p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/preload|Range|favicon|autoplay|willReadFrequently|NetworkError when attempting/i.test(m.text())) bad.push(m.text()); });
         await p.addInitScript(IN);
         await p.goto(url);
-        await ready(p);
+        if (!vacant) await ready(p);
         return p;
       };
       const bare = async (url, o = {}) => { const c = await b.newContext({ ...o, javaScriptEnabled: false, ...(engine === 'firefox' ? { isMobile: undefined } : {}) }), p = await c.newPage(); all.push(c); await p.goto(url, { waitUntil: 'load' }); return p; };

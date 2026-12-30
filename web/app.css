@@ -33,6 +33,7 @@ a.brand::after { content: ""; position: absolute; inset: -9px; }                
 .empty .crew { width: 74px; height: 74px; margin-bottom: 12px; }
 .empty b { font-size: 36px; line-height: .95; color: var(--ink); }
 .empty span { max-width: 32ch; line-height: 1.4; font-size: 16px; }
+.vacant #stage > .slot, .vacant .top .knob, .vacant .panel > * { display: none; }      /* no post yet: no device, and nothing to set */
 
 /* ---- Under it: the posts, with the ship on the one that is shown ---- */
 

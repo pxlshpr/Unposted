@@ -43,8 +43,8 @@ async function load() {
   if (l.error) return say(l.error);
   if (l.account.picture) l.account.picture = src({ src: l.account.picture });
   L = l;
-  const begins = first;
-  if (first) {
+  const begins = first && L.designs.length > 0;                                        // a folder may be empty at first
+  if (begins) {
     first = false;
     if (!location.hash && L.start) S = parse(L.start);
     const kept = JSON.parse(localStorage.getItem(`unposted:${L.title}`) ?? 'null');
@@ -58,7 +58,7 @@ async function load() {
   finds.clear();
   draw();
   panel();
-  if (begins && L.designs.length && moves()) pair.one.enter({ ship: shipAt() });
+  if (begins && moves()) pair.one.enter({ ship: shipAt() });
   setTimeout(inspect, 250);
 }
 
@@ -117,6 +117,7 @@ function draw(how = {}) {
   document.body.classList.toggle('full', full);
   $('back').hidden = !full;
   $('empty').hidden = !!L.designs.length;
+  document.body.classList.toggle('vacant', !L.designs.length);
   if (!L.designs.length) $('empty').innerHTML = `${crew('#D5CAEE', false)}<b>Nothing here yet</b><span>Put a post (4:5) or a story (9:16) into the folder, a picture or a film, and it shows by itself.</span>`;
   bars();
   if (how.ship) how = { ...how, ship: shipAt() };
