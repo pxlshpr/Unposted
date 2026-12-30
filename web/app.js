@@ -8,8 +8,9 @@ import { safe, SCREENS } from './instagram.js';
 import { again, glide, LAST, moves, settle } from './move.js';
 import { patch } from './patch.js';
 import { seen as drawn } from './pixels.js';
+import { Stage } from './stage.js';
 import { format, parse } from './state.js';
-import { ahead, covered, stand, still, View } from './view.js';
+import { ahead, covered, still } from './view.js';
 
 const $ = (id) => document.getElementById(id), root = document.documentElement;
 const P = await (root.dataset.posts === 'own' ? import('./own.js') : import('./folder.js')), { src } = P;      // where the posts come from
@@ -18,8 +19,7 @@ $('brand').innerHTML = `${crew('#38BDF8')}<b>Unposted</b>`;
 
 let L = { designs: [], pairs: [], account: {}, counts: {} }, S = parse(location.hash), dusk = false, full = false, first = true;
 const finds = new Map(), lights = new Map();
-// The two views. The first one is always there; the second comes out of it when both are looked at, and goes back into it.
-let one = new View($('a')), two = new View($('b')), apart = false, before = null;
+const pair = new Stage($('a'), $('b'), (view, side, s, how) => { const now = S; S = s; show(view, find(S[side]), S.w, how); S = now; });
 
 /* ---- What is there ---- */
 const find = (id) => L.designs.find((d) => d.id === id);
@@ -59,7 +59,7 @@ async function load() {
   finds.clear();
   draw();
   panel();
-  if (begins && L.designs.length && moves()) one.enter({ ship: shipAt() });
+  if (begins && L.designs.length && moves()) pair.one.enter({ ship: shipAt() });
   setTimeout(inspect, 250);
 }
 
@@ -123,45 +123,19 @@ function draw(how = {}) {
   if (how.ship) how = { ...how, ship: shipAt() };
   // the bars may have come or gone: what stands on the stage stays where it was
   const stands = st.getBoundingClientRect(), dx = stood.left - stands.left, dy = stood.top - stands.top;
-  if (dx || dy) for (const v of [one, two]) v.body.shift({ x: dx, y: dy });
+  if (dx || dy) for (const v of pair.views) v.body.shift({ x: dx, y: dy });
   if (L.designs.length) {
-    if (both) one.side ??= 'a';
-    else { if (apart && two.side === side() && one.side !== side()) [one, two] = [two, one]; one.side = side(); }        // the one that is asked for stays, the other goes into it
-    const there = !two.root.hidden;
-    if (both) two.side = one.side === 'a' ? 'b' : 'a';
-    if (both && !there && before) {                                                     // it begins as the first one was a moment ago, under it, and changes along with it
-      const to = S;
-      S = { ...S, ...before.as };
-      two.root.hidden = false;
-      show(two, find(S[two.side]), before.w, { plain: true });
-      S = to;
-      two.out(one);
-    }
-    show(one, find(S[one.side]), w, how);
-    if (both) { two.root.hidden = false; show(two, find(S[two.side]), w, there ? how : {}); }
-    one.root.hidden = false;
-    one.root.style.zIndex = 2;
-    two.root.style.zIndex = 1;
-    one.play();                                                                         // one film at a time: the one that is looked at
-    fit(both);
-    apart = both;
-    before = { w, as: { screen: S.screen, on: S.on, dark: S.dark, frame: S.frame, chrome: S.chrome } };
+    pair.show(both ? 'both' : side(), { ...S, w }, how);
+    fit();
   }
   const hash = format(S);
   if (hash !== location.hash) history.replaceState(null, '', hash || location.pathname + location.search);
 }
 
-function fit(both = apart, plain = false) {
+function fit(plain = false) {
   const st = $('stage'), sheet = innerWidth < 900 && !full && $('panel').classList.contains('up') ? st.getBoundingClientRect().bottom - (innerHeight - $('panel').offsetHeight - 24) : 0, sw = st.clientWidth, sh = st.clientHeight - Math.max(0, sheet), bare = full || S.on === 'own', small = innerWidth < 900;
-  if (!one.dev) return;
-  const px = bare ? 0 : small ? 14 : 50, py = bare ? 0 : small ? 8 : 18, room = { x: px, y: py, w: sw - px * 2, h: sh - py * 2 }, how = { gap: small ? 12 : 56, most: small ? 1.4 : 1.15, plain };
-  if (both) { clearTimeout(two.leaving); return stand(one.side === 'a' ? [one, two] : [two, one], room, how); }
-  stand([one], room, how);
-  if (two.root.hidden || !two.dev) return;
-  [two.dev, two.framed] = [one.dev, one.framed];                                        // it goes back to where it came from, and isn't there any more
-  stand([two], room, how);
-  clearTimeout(two.leaving);
-  two.leaving = setTimeout(() => { if (!apart) two.root.hidden = true; }, moves() && !plain ? 560 : 0);
+  const px = bare ? 0 : small ? 14 : 50, py = bare ? 0 : small ? 8 : 18, gap = small ? 12 : 56, most = small ? 1.4 : 1.15;
+  pair.fit({ x: px, y: py, w: sw - px * 2, h: sh - py * 2 }, { gap, most, plain });
 }
 
 /** What is likely to be asked for next is fetched while nothing else goes on. */
@@ -356,7 +330,7 @@ async function inspect() {
     await new Promise((r) => setTimeout(r, 0));
   }
   box.remove();
-  if (turn === looking) { bars(); if (S.marks) { one.marked = two.marked = ''; draw(); } if (seen()) panel(); }
+  if (turn === looking) { bars(); if (S.marks) { for (const v of pair.views) v.marked = ''; draw(); } if (seen()) panel(); }
 }
 
 /* ---- Doing things ---- */
@@ -401,7 +375,7 @@ async function shoot() {
   if (shooting) return;
   shooting = true;
   try {
-    const { snap } = await import('./snap.js'), views = [one, two].filter((v) => !v.root.hidden), pic = drawn(views[0].m.firstElementChild), own = ground === 'own' && pic ? edgeColour(pic, pic.videoWidth || pic.naturalWidth || pic.width, pic.videoHeight || pic.naturalHeight || pic.height) : null;
+    const { snap } = await import('./snap.js'), views = pair.views.filter((v) => !v.root.hidden), pic = drawn(views[0].m.firstElementChild), own = ground === 'own' && pic ? edgeColour(pic, pic.videoWidth || pic.naturalWidth || pic.width, pic.videoHeight || pic.naturalHeight || pic.height) : null;
     const c = await snap(views, { ground: own ? `rgb(${own})` : { white: '#fff', black: '#000' }[ground] ?? '' });
     give([new File([await blob(c)], `${[now(), S.side === 'both' && find(S.b)].filter(Boolean).map((d) => d.id).join('-')}-${S.screen}-${where().id}.png`, { type: 'image/png' })], c.at);
   } catch (e) { say(e.message); }
@@ -539,7 +513,7 @@ let hand = null;
 const stage = $('stage');
 stage.addEventListener('pointerdown', (e) => {
   if (!e.isPrimary || e.button) return;
-  hand = { x: e.clientX, y: e.clientY, t: e.timeStamp, own: !!e.target.closest('.swipe'), view: one, last: [e.clientX, e.timeStamp], fast: 0 };
+  hand = { x: e.clientX, y: e.clientY, t: e.timeStamp, own: !!e.target.closest('.swipe'), view: pair.one, last: [e.clientX, e.timeStamp], fast: 0 };
 });
 stage.addEventListener('pointermove', (e) => {
   if (!hand || !e.isPrimary || hand.own || L.designs.length < 2) return;
@@ -619,7 +593,7 @@ let size = '', wide = 0;
 new ResizeObserver(() => {
   const s = `${innerWidth}x${innerHeight}`, turned = size !== s;
   size = s;
-  if (full || S.on === 'own') draw(); else fit(apart, turned);
+  if (full || S.on === 'own') draw(); else fit(turned);
   if (wide !== stage.clientWidth) again();
   wide = stage.clientWidth;
 }).observe(stage);
@@ -643,4 +617,4 @@ load().then(() => {
   if (!L.demo || innerWidth >= 900) return;
   setTimeout(() => { if (!hushed) tell('Put in your own: it stays on this device.', $('strip').querySelector('.mine')); }, 1900);
 }).catch((e) => say(e.message));
-Object.assign(window, { unposted: { get state() { return S; }, get list() { return L; }, get finds() { return finds; }, get views() { return [one, two]; }, set, whole, choose, step } });
+Object.assign(window, { unposted: { get state() { return S; }, get list() { return L; }, get finds() { return finds; }, get views() { return pair.views; }, set, whole, choose, step } });

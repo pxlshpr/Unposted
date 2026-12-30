@@ -1,5 +1,6 @@
 Handjet: Copyright 2018 The Handjet Project Authors (https://github.com/rosettatype/Handjet/)
 Space Grotesk: Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
+JetBrains Mono (demo/fonts): Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 
 The files here hold a part of each font's letters; nothing else in them was changed.
 

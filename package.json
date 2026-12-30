@@ -4,6 +4,7 @@
   "description": "See a post before it is posted: your pictures and films in Instagram's own screens, on phones, foldables, tablets and desktops, one against the other.",
   "license": "MIT",
   "author": "Ahmed Ragheb Khalaf (https://pxlshpr.app)",
+  "repository": "https://github.com/pxlshpr/Unposted",
   "private": true,
   "type": "module",
   "bin": {

@@ -18,9 +18,9 @@ export function icon(name, k = 2) {
   return `<svg viewBox="0 0 ${w} ${h}" width="${w * k}" height="${h * k}" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}"/></svg>`;
 }
 
-/** A device in outline, its fold marked. The one that is chosen is awake: look.css says how. */
-export function outline(d) {
-  const k = 0.05 * (d.kind === 'tablet' ? 0.95 : 1.12), [w, h] = d.kind === 'desktop' ? [74, 48] : [Math.max(20, d.w * k), Math.max(28, d.h * k)];
+/** A device in outline, its fold marked. The one that is chosen is awake: look.css says how. `size`: 1 as in the settings. */
+export function outline(d, size = 1) {
+  const k = 0.05 * (d.kind === 'tablet' ? 0.95 : 1.12), [w, h] = (d.kind === 'desktop' ? [74, 48] : [Math.max(20, d.w * k), Math.max(28, d.h * k)]).map((n) => n * size);
   const line = d.fold && `background-image:linear-gradient(${d.fold === 'v' ? '90deg,' : ''}transparent calc(50% - .75px),currentColor calc(50% - .75px) calc(50% + .75px),transparent calc(50% + .75px))`;
   return `<span class="shape"><i style="width:${w}px;height:${h}px;${line ?? ''}"></i></span>`;
 }
