@@ -23,13 +23,14 @@ const tool = await serve({ where: [BAKERY] }), TOOL = `http://127.0.0.1:${tool.p
 const site = mkdtempSync(join(tmpdir(), 'unposted-site-')), TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.mp4': 'video/mp4', '.woff2': 'font/woff2' };
 const web = createServer((q, r) => {
   let f = join(site, decodeURIComponent(new URL(q.url, 'http://x').pathname));
+  try { statSync(f); } catch { f += '.html'; }
   try { if (statSync(f).isDirectory()) f = join(f, 'index.html'); } catch { return r.writeHead(404).end(); }
   const n = statSync(f).size, m = /^bytes=(\d+)-(\d*)$/.exec(q.headers.range ?? ''), a = m ? +m[1] : 0, b = m?.[2] ? Math.min(+m[2], n - 1) : n - 1;
   r.writeHead(m ? 206 : 200, { 'content-type': TYPE[extname(f)] ?? 'application/octet-stream', 'content-length': b - a + 1, 'accept-ranges': 'bytes', ...(m ? { 'content-range': `bytes ${a}-${b}/${n}` } : {}) });
   createReadStream(f, { start: a, end: b }).pipe(r);
 });
 await new Promise((ok) => web.listen(0, '127.0.0.1', ok));
-const SITE = `http://127.0.0.1:${web.address().port}/unposted/`;
+const SITE = `http://127.0.0.1:${web.address().port}/unposted/`, ABOUT = `${SITE}about`;
 execFileSync(process.execPath, [join(here, 'demo/publish.mjs'), site, 'https://example.com/unposted'], { stdio: ['ignore', 'ignore', 'inherit'] });
 execFileSync('cp', [join(here, 'node_modules/gsap/dist/gsap.min.js'), join(site, 'unposted/gsap.js')]);
 
@@ -38,10 +39,11 @@ const IN = () => {
   window.__bad = [];
   addEventListener('error', (e) => __bad.push(`${e.message} ${e.filename}:${e.lineno}`));
   addEventListener('unhandledrejection', (e) => __bad.push(String(e.reason?.stack ?? e.reason)));
-  window.rest = async (ms = 900) => { for (let t = 0, still = 0; t < ms * 4 && still < 4; t += 50) { await new Promise((r) => setTimeout(r, 50)); still = window.unposted && !unposted.views.some((v) => v.body.going || v.pixels.on || v.layers.length > 1) ? still + 1 : 0; } };
-  window.lies = () => unposted.views.filter((v) => !v.root.hidden).map((v) => { const a = v.body.at, s = document.getElementById('stage').getBoundingClientRect(); return { x: a.x - a.left, y: a.y - a.top, r: a.x + a.w + a.right, b: a.y + a.h + a.foot, W: s.width, H: s.height, layers: v.layers.length, dev: v.dev.id, k: a.w / v.layer.w }; });
+  window.views = () => window.unposted?.views ?? window.about?.stage.views;
+  window.rest = async (ms = 900) => { for (let t = 0, still = 0; t < ms * 4 && still < 4; t += 50) { await new Promise((r) => setTimeout(r, 50)); still = views() && !views().some((v) => v.body.going || v.pixels.on || v.layers.length > 1) ? still + 1 : 0; } };
+  window.lies = () => views().filter((v) => !v.root.hidden).map((v) => { const a = v.body.at, s = document.getElementById('stage').getBoundingClientRect(); return { x: a.x - a.left, y: a.y - a.top, r: a.x + a.w + a.right, b: a.y + a.h + a.foot, W: s.width, H: s.height, layers: v.layers.length, dev: v.dev.id, k: a.w / v.layer.w }; });
 };
-const there = (p) => p.waitForFunction(() => window.unposted?.list?.designs?.length && document.querySelector('.slot .media, .slot .swipe'), null, { timeout: 15000 }), ready = (p) => there(p).then(() => p.evaluate(() => rest()));
+const there = (p) => p.waitForFunction(() => (window.about || window.unposted?.list?.designs?.length) && document.querySelector('.slot .media, .slot .swipe'), null, { timeout: 15000 }), ready = (p) => there(p).then(() => p.evaluate(() => rest()));
 const state = (p) => p.evaluate(() => structuredClone(unposted.state));
 const png = (f) => { const b = readFileSync(f); assert.equal(b.toString('latin1', 1, 4), 'PNG'); return [b.readUInt32BE(16), b.readUInt32BE(20), b.length]; };
 
@@ -292,6 +294,93 @@ const CHECKS = {
     assert.ok(asked.every((x) => x.startsWith(`GET ${SITE}`)), `only the page's own files: ${asked}`);
     void ctx;
   },
+
+  /* ---- The page that explains it ---- */
+  async 'the page about it, every step at every width: the device is in sight, and never over the words'({ open }) {
+    const sizes = [[320, 568], [375, 600], [402, 720], [466, 560], [669, 830], [844, 390], [951, 560], [1300, 800], [1728, 1050]];
+    await Promise.all([1, 2, 3].map(async () => {
+      for (let j; (j = sizes.shift()); ) {
+        const [width, height] = j, p = await open(ABOUT, { viewport: { width, height }, reducedMotion: 'reduce' });
+        for (const [id, i] of await p.evaluate(() => about.cards.flatMap((c) => Array.from({ length: Math.max(1, c.n) }, (_, i) => [c.id, i])))) {
+          const got = await p.evaluate(async ([id, i]) => {
+            const c = about.cards.find((c) => c.id === id);
+            about.go(c, i, 'instant');
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            await rest();
+            const w = c.el.querySelector('.words').getBoundingClientRect(), at = about.look();
+            return { at: [at.card.id, at.i], on: lies(), w: { x: w.left, y: w.top, r: Math.max(...[...c.el.querySelectorAll('.words *')].map((e) => e.getBoundingClientRect().right)), b: w.bottom }, wide: document.documentElement.scrollWidth, bad: __bad };
+          }, [id, i]), where = `${id} ${i} at ${width} × ${height}: ${JSON.stringify(got)}`;
+          assert.deepEqual(got.at, [id, i], where);
+          assert.deepEqual(got.bad, [], where);
+          assert.ok(got.wide <= width && got.w.r <= width + 1, `wider than the window, ${where}`);
+          assert.ok(got.w.y >= 0 && got.w.b <= height, `words out of sight, ${where}`);
+          assert.equal(got.on.length, id === 'two' && i === 0 ? 2 : 1, where);
+          for (const v of got.on) {
+            assert.ok(v.x >= -1 && v.y >= -1 && v.r <= width + 1 && (id === 'top' ? v.y < height - 60 : v.b <= height + 1) && v.r - v.x > 90, `the device isn't in sight, ${where}`);
+            assert.ok(v.b <= got.w.y + 1 || v.x >= got.w.x + 1 && v.x >= got.w.r - 1 || v.y >= got.w.b - 1, `over the words, ${where}`);
+          }
+        }
+      }
+    }));
+  },
+
+  async 'the page about it is worked by hand as well as by scrolling'({ open }) {
+    const p = await open(ABOUT, PHONE), at = () => p.evaluate(async () => { for (let y = -1, n = 0; n < 5; await new Promise((r) => setTimeout(r, 60))) { n = scrollY === y ? n + 1 : 0; y = scrollY; } await rest(); const l = about.look(); return [l.card.id, l.i, lies().map((v) => v.dev).join()]; });
+    const to = (id, i = 0) => p.evaluate(([id, i]) => about.go(about.cards.find((c) => c.id === id), i, 'instant'), [id, i]).then(at);
+    assert.deepEqual(await to('devices'), ['devices', 0, 'iphone']);
+    await p.tap('#devices [data-v="desktop"]');
+    assert.deepEqual(await at(), ['devices', 6, 'desktop']);
+    assert.equal(await p.textContent('#device'), 'Desktop 1440 × 900 points');
+    await p.touchscreen.tap(200, 200);                                                    // on the device itself: the next one, and after the last the first
+    assert.deepEqual(await at(), ['devices', 0, 'iphone']);
+    await to('screens');
+    await p.tap('#screens [data-v="grid"]');
+    assert.deepEqual((await at()).slice(0, 2), ['screens', 3]);
+    await to('two', 1);
+    await p.tap('#ab [data-v="both"]');
+    assert.deepEqual(await at(), ['two', 0, 'iphone,iphone']);
+    await p.tap('#ab [data-v="b"]');
+    assert.deepEqual(await at(), ['two', 2, 'iphone']);
+    await to('covered', 1);
+    assert.match(await p.textContent('#found'), /name/);
+    assert.ok(await p.evaluate(() => document.querySelectorAll('#stage .marks .bad').length));
+    await to('room');
+    await p.evaluate(() => { const i = document.getElementById('room'); i.value = 8; i.dispatchEvent(new Event('input', { bubbles: true })); });
+    await at();
+    assert.match(await p.textContent('#much'), /^[78] %$/);
+    assert.equal(await p.textContent('#clear'), 'Nothing is covered any more.');
+  },
+
+  async 'the page about it without movement, without GSAP, and without any script at all'({ open, bare }) {
+    for (const how of [{ gone: true }, { reducedMotion: 'reduce' }]) {
+      const p = await open(ABOUT, { ...PHONE, ...how });
+      for (const [id, i] of [['devices', 4], ['screens', 3], ['two', 0], ['films', 0], ['yours', 0]]) {
+        const got = await p.evaluate(async ([id, i]) => { about.go(about.cards.find((c) => c.id === id), i, 'instant'); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))); return [views().some((v) => v.body.going || v.pixels.on || v.layers.length > 1), lies().length]; }, [id, i]);
+        assert.deepEqual(got, [false, id === 'two' ? 2 : 1], `${id} ${i}, ${JSON.stringify(how)}`);
+      }
+    }
+    // the picture that stands in for the device until the script is there is where the device then stands
+    for (const size of [PHONE, WIDE, { viewport: { width: 669, height: 830 } }]) {
+      const q = await bare(ABOUT, size), still = await q.evaluate(() => { const i = document.querySelector('.top .spot img'), r = i.getBoundingClientRect(), k = Math.min(r.width / i.naturalWidth, r.height / i.naturalHeight); return [r.left + (r.width - i.naturalWidth * k) / 2, r.top + (r.height - i.naturalHeight * k) / 2, i.naturalWidth * k].map(Math.round); });
+      const [v] = await (await open(ABOUT, { ...size, reducedMotion: 'reduce' })).evaluate(() => lies());
+      for (const [a, b, off] of [[still[0] + still[2] / 2, (v.x + v.r) / 2, 1.5], [still[1], v.y, 1.5], [still[2], v.r - v.x, 8]]) assert.ok(Math.abs(a - b) <= off, `the still at ${still}, the device at ${[v.x, v.y, v.r - v.x].map(Math.round)}, in ${JSON.stringify(size.viewport)}`);
+      const seen = await q.evaluate(() => [[...document.querySelectorAll('h1, h2, h3')].every((h) => h.getBoundingClientRect().height > 20), document.documentElement.scrollWidth <= innerWidth, getComputedStyle(document.querySelector('.control')).display]);
+      assert.deepEqual(seen, [true, true, 'none']);
+    }
+  },
+
+  async 'what is chosen on the page about it is there in the tool'({ open }) {
+    const p = await open(ABOUT, PHONE);
+    await p.evaluate(() => { about.go(about.cards.find((c) => c.id === 'yours'), 0, 'instant'); return rest(); });
+    const [no] = await Promise.all([p.waitForEvent('filechooser'), p.tap('#mine')]);
+    await no.setFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('no picture') });
+    await p.waitForFunction(() => document.getElementById('sorry').textContent.includes('notes.txt'));
+    const [yes] = await Promise.all([p.waitForEvent('filechooser'), p.tap('#mine')]);
+    await yes.setFiles({ name: 'menu-post.png', mimeType: 'image/png', buffer: readFileSync(join(BAKERY, 'tide-post.png')) });
+    await p.waitForURL(SITE);
+    await p.waitForFunction(() => window.unposted?.list?.yours);
+    assert.deepEqual(await p.evaluate(() => unposted.list.designs.map((d) => d.name)), ['Menu']);
+  },
 };
 
 /* ---- Run ---- */
@@ -316,8 +405,9 @@ await Promise.all(engines.map(async (engine) => {
         await ready(p);
         return p;
       };
+      const bare = async (url, o = {}) => { const c = await b.newContext({ ...o, javaScriptEnabled: false, ...(engine === 'firefox' ? { isMobile: undefined } : {}) }), p = await c.newPage(); all.push(c); await p.goto(url, { waitUntil: 'load' }); return p; };
       try {
-        const note = await fn({ open, engine, plays });
+        const note = await fn({ open, bare, engine, plays });
         assert.deepEqual(bad, []);
         console.log(`ok    ${engine}: ${name}${note ? ` (${note})` : ''}, ${((performance.now() - t) / 1000).toFixed(1)} s`);
       } catch (e) { wrong++; console.log(`WRONG ${engine}: ${name}\n      ${String(e.message ?? e).split('\n').slice(0, 14).join('\n      ')}${bad.length ? `\n      ${bad.join('\n      ')}` : ''}`); }
