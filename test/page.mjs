@@ -48,10 +48,23 @@ const IN = (slow) => {
   addEventListener('unhandledrejection', (e) => __bad.push(String(e.reason?.stack ?? e.reason)));
   window.views = () => window.unposted?.views ?? window.about?.stage.views;
   // until nothing moves: four times in a row, with a picture drawn in between, for a slow computer may need longer for one than that takes
-  window.rest = async (ms = 900) => { for (let end = performance.now() + ms * 4 * slow, still = 0; performance.now() < end && still < 4; ) { await new Promise((r) => setTimeout(r, 50)); await new Promise((r) => requestAnimationFrame(r)); still = views() && !views().some((v) => v.body.going || v.pixels.on || v.layers.length > 1) ? still + 1 : 0; } };
+  window.rest = async (ms = 900) => { for (let end = performance.now() + ms * 4 * slow, still = 0, was = ''; performance.now() < end && still < 4; ) { await new Promise((r) => setTimeout(r, 50)); await new Promise((r) => requestAnimationFrame(r)); still = views() && !views().some((v) => v.body.going || v.lens.going || v.pixels.on || v.layers.length > 1) && was === (was = JSON.stringify(window.unposted?.pair.near.at ?? '')) ? still + 1 : 0; } };
   window.lies = () => views().filter((v) => !v.root.hidden).map((v) => { const a = v.body.at, s = document.getElementById('stage').getBoundingClientRect(); return { x: a.x - a.left, y: a.y - a.top, r: a.x + a.w + a.right, b: a.y + a.h + a.foot, W: s.width, H: s.height, layers: v.layers.length, dev: v.dev.id, k: a.w / v.layer.w }; });
 };
 const there = (p) => p.waitForFunction(() => (window.about || window.unposted?.list?.designs?.length) && document.querySelector('.slot .media, .slot .swipe'), null, { timeout: LIMIT * 2 }), ready = (p) => there(p).then(() => p.evaluate(() => rest()));
+// fingers on the stage: finger('pointerdown', x, y, which), and one that goes from there to there in so many milliseconds
+const FINGERS = () => {
+  const on = {}, stage = document.getElementById('stage');
+  window.finger = (type, x, y, n = 1) => {
+    if (type === 'pointerdown') on[n] = document.elementFromPoint(x, y);
+    (on[n]?.isConnected ? on[n] : stage).dispatchEvent(new PointerEvent(type, { pointerId: n, isPrimary: n === 1, bubbles: true, cancelable: true, clientX: x, clientY: y, button: type === 'pointermove' ? -1 : 0, pointerType: 'touch' }));
+  };
+  window.pull = async ([x, y], [a, b], ms = 160) => { finger('pointerdown', x, y); for (let i = 1; i <= 8; i++) { await new Promise((r) => setTimeout(r, ms / 8)); finger('pointermove', x + ((a - x) * i) / 8, y + ((b - y) * i) / 8); } finger('pointerup', a, b); };
+  window.near = () => { const { z, x, y } = unposted.pair.near.at; return { z, x, y, close: unposted.pair.close }; };
+  // where on the page a spot of a view's screen is seen, in shares of the screen
+  window.spotAt = (i, x, y) => { const r = unposted.views[i].p.screen.getBoundingClientRect(); return [r.left + r.width * x, r.top + r.height * y]; };
+  window.shareAt = (i, x, y) => { const r = unposted.views[i].p.screen.getBoundingClientRect(); return [(x - r.left) / r.width, (y - r.top) / r.height]; };
+};
 const state = (p) => p.evaluate(() => structuredClone(unposted.state));
 const png = (f) => { const b = readFileSync(f); assert.equal(b.toString('latin1', 1, 4), 'PNG'); return [b.readUInt32BE(16), b.readUInt32BE(20), b.length]; };
 
@@ -103,8 +116,7 @@ const CHECKS = {
     await p.waitForFunction(() => getComputedStyle(document.getElementById('back')).opacity === '0');
     assert.deepEqual(await ours(), [0, 0]);
     await p.touchscreen.tap(200, 300);                                                   // the picture: the other one of the two, and what is ours is there again
-    await p.waitForFunction(() => getComputedStyle(document.getElementById('back')).opacity === '1');
-    assert.equal((await state(p)).side, 'b');
+    await p.waitForFunction(() => getComputedStyle(document.getElementById('back')).opacity === '1' && unposted.state.side === 'b');
     await p.tap('#back');
     await p.evaluate(() => rest());
     assert.deepEqual(await p.evaluate(() => [views()[0].dev.id, document.body.className.includes('full'), document.querySelector('#screens').getClientRects().length]), ['iphone', false, 1]);
@@ -166,7 +178,7 @@ const CHECKS = {
     assert.deepEqual([(await state(p)).b, (await state(p)).side], ['seven', 'a']);
     await p.evaluate(() => rest());
     await p.tap('#stage', { position: { x: 200, y: 200 } });
-    assert.equal((await state(p)).side, 'b');
+    await p.waitForFunction(() => unposted.state.side === 'b');
     await p.tap('#ab [data-side="both"]');
     await p.evaluate(() => rest());
     assert.equal((await p.evaluate(() => lies())).length, 2);
@@ -193,6 +205,10 @@ const CHECKS = {
     for (let i = 0; i < 12 && (await p.evaluate(() => document.activeElement.id)) !== 'star'; i++) await p.keyboard.press('Tab');
     if ((await p.evaluate(() => document.activeElement.id)) !== 'star') await p.focus('#star');       // Safari leaves buttons out unless it is told not to
     await is(['Space'], { side, picks: ['tide'] });
+    // closer, and back; and from the whole screen one step at a time
+    const close = async (k) => { await p.keyboard.press(k); return p.evaluate(() => [unposted.pair.close, document.body.classList.contains('full')]); };
+    await p.evaluate(() => { document.activeElement.blur(); unposted.whole(true); return rest(); });
+    assert.deepEqual([await close('z'), await close('Escape'), await close('Escape'), await close('z'), await close('z')], [[true, true], [false, true], [false, false], [true, false], [false, false]]);
   },
 
   async 'pushed aside, the next one comes; pushed a little, it stays'({ open }) {
@@ -212,6 +228,111 @@ const CHECKS = {
     await push(190);
     assert.equal((await state(p)).a, 'tide');
     assert.equal(await p.evaluate(() => unposted.views[0].face.id.includes('tide-post')), true);
+  },
+
+  async 'closer with one finger: two taps, a pull, two taps with the finger left there; and back'({ open }) {
+    const p = await open(`${TOOL}#a=tide`, PHONE), near = () => p.evaluate(() => near()), stands = () => p.evaluate(() => { const r = unposted.views[0].p.screen.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }), twice = async (x, y) => { await p.touchscreen.tap(x, y); await p.touchscreen.tap(x, y); };
+    await p.evaluate(FINGERS);
+    const was = await stands(), [x, y] = [220, 300], share = await p.evaluate(([x, y]) => shareAt(0, x, y), [x, y]);
+    await twice(x, y);
+    await p.evaluate(() => rest());
+    const n = await near(), now = await p.evaluate(([x, y]) => shareAt(0, x, y), [x, y]);
+    assert.ok(n.close && n.z === 2.4, JSON.stringify(n));
+    assert.ok(Math.abs(now[0] - share[0]) < 0.01 && Math.abs(now[1] - share[1]) < 0.01, `what was touched is still there: ${share} and ${now}`);
+    assert.equal(await p.evaluate(() => document.getElementById('far').getClientRects().length), 1);
+    // pulled about: as far as the finger goes, no further than the device, and no next design comes
+    await p.evaluate(() => pull([200, 300], [160, 250]));
+    const m = await near();
+    assert.ok(m.x < n.x - 30 && m.y < n.y - 40 && m.z === n.z, JSON.stringify([n, m]));
+    for (const [from, to] of [[[60, 200], [390, 480]], [[380, 480], [20, 180]]]) {
+      await p.evaluate(async ([a, b]) => { for (let i = 0; i < 5; i++) await pull(a, b, 80); await rest(1600); }, [from, to]);
+      const [l, t, w, h] = await stands(), s = await p.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
+      assert.ok(l < s[0] + 60 && t < s[1] + 60 && l + w > s[2] - 60 && t + h > s[3] - 60, `it fills its window: ${[l, t, w, h]} in ${s}`);
+    }
+    assert.equal((await state(p)).a, 'tide');
+    // another design at the same spot; another screen whole
+    const spot = await near();
+    await p.tap('#strip [data-id="seven"]');
+    await p.evaluate(() => rest());
+    assert.deepEqual([(await state(p)).a, await near()], ['seven', spot]);
+    await p.tap('#far');
+    await p.evaluate(() => rest());
+    assert.deepEqual([(await near()).close, await stands()], [false, was]);
+    // any size: the finger stays after the second tap, and goes up, then down again
+    await p.evaluate(async () => { finger('pointerdown', 200, 300); finger('pointerup', 200, 300); await pull([200, 300], [200, 180], 240); });
+    const up = await near();
+    assert.ok(up.close && up.z > 1.7 && up.z < 3.2, JSON.stringify(up));
+    await p.evaluate(async () => { await new Promise((r) => setTimeout(r, 400)); finger('pointerdown', 200, 300); finger('pointerup', 200, 300); await pull([200, 300], [200, 470], 240); await rest(); });
+    assert.deepEqual([(await near()).close, await stands()], [false, was]);
+    await twice(x, y);
+    await p.evaluate(() => rest());
+    await p.tap('#screens [data-s="story"]');
+    await p.evaluate(() => rest());
+    assert.deepEqual([(await near()).close, await p.evaluate(() => document.getElementById('far').hidden)], [false, true]);
+    await twice(x, y);
+    await p.evaluate(() => rest());
+    await twice(x, y);
+    await p.evaluate(() => rest());
+    assert.equal((await near()).close, false);
+  },
+
+  async 'two of them closer together, and by a tap from one to the other at the same spot'({ open }) {
+    const p = await open(`${TOOL}#a=tide&b=seven&v=both&s=reel&on=desktop`, PHONE), at = () => p.evaluate(() => unposted.views.map((v) => { const r = v.p.screen.getBoundingClientRect(), s = document.getElementById('stage').getBoundingClientRect(), { x, y, w, h } = v.pane; return [(s.left + x + w / 2 - r.left) / r.width, (s.top + y + h / 2 - r.top) / r.height, r.width / v.layer.w]; }));
+    await p.evaluate(FINGERS);
+    await p.waitForFunction(() => /Double-tap/.test(document.getElementById('toast').textContent) || !matchMedia('(pointer: coarse)').matches || unposted.pair.k > 0.5).catch(() => {});
+    const [x, y] = await p.evaluate(() => spotAt(1, 0.4, 0.45));                       // the second of them
+    await p.touchscreen.tap(x, y);
+    await p.touchscreen.tap(x, y);
+    await p.evaluate(() => rest());
+    let [a, b] = await at();
+    assert.ok(a[2] > 0.6 && a[2] === b[2] && Math.abs(a[0] - b[0]) < 0.002 && Math.abs(a[1] - b[1]) < 0.002, `both of them, the same spot: ${a} and ${b}`);
+    // two fingers: closer, and with them to the side
+    await p.evaluate(async ([x, y]) => { finger('pointerdown', x - 40, y, 1); finger('pointerdown', x + 40, y, 2); for (let i = 1; i <= 8; i++) { finger('pointermove', x - 40 - i * 4, y, 1); finger('pointermove', x + 40 + i * 4, y, 2); await new Promise((r) => setTimeout(r, 16)); } finger('pointerup', x - 72, y, 1); finger('pointerup', x + 72, y, 2); await rest(); }, [x, y]);
+    const [c, d] = await at();
+    assert.ok(c[2] > a[2] * 1.5 && Math.abs(c[0] - d[0]) < 0.002 && Math.abs(c[1] - d[1]) < 0.002, `${c} and ${d}`);
+    // one of them by itself, and with a tap the other
+    await p.tap('#ab [data-side="a"]');
+    await p.evaluate(() => rest(1400));
+    const one = await p.evaluate(() => near());
+    assert.ok(one.close, 'it stays as close');
+    await p.touchscreen.tap(200, 300);
+    await p.waitForFunction(() => unposted.state.side === 'b');
+    await p.evaluate(() => rest());
+    assert.deepEqual(await p.evaluate(() => near()), one);
+    await p.touchscreen.tap(200, 300);                                                   // two taps: closer or back, and it stays the one that was looked at
+    await p.touchscreen.tap(200, 300);
+    await p.evaluate(() => rest());
+    assert.deepEqual([(await p.evaluate(() => near())).close, (await state(p)).side, await p.evaluate(() => unposted.views[0].face.id.includes('seven'))], [false, 'b', true]);
+  },
+
+  async 'closer with a trackpad, a key, without movement, and in a picture that is saved it is whole'({ open }) {
+    const p = await open(`${TOOL}#a=tide`, { ...WIDE, acceptDownloads: true }), size = async () => { const [d] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => document.querySelector('[data-act="snap"]').click())]); await p.waitForFunction(() => !document.querySelector('[aria-busy]')); return png(await d.path()).slice(0, 2); };
+    await p.evaluate(FINGERS);
+    const whole = await size();
+    await p.evaluate(async () => { const [x, y] = spotAt(0, 0.5, 0.4); for (let i = 0; i < 12; i++) document.elementFromPoint(x, y).dispatchEvent(new WheelEvent('wheel', { deltaY: -8, ctrlKey: true, clientX: x, clientY: y, bubbles: true, cancelable: true })); await rest(); });
+    const n = await p.evaluate(() => near());
+    assert.ok(n.close && n.z > 2.5 && n.z < 4, JSON.stringify(n));
+    assert.deepEqual(await size(), whole);
+    assert.deepEqual(await p.evaluate(() => near()), n, 'and still as close as before');
+    await p.evaluate(async () => { const [x, y] = spotAt(0, 0.5, 0.4), e = document.elementFromPoint(x, y); e.dispatchEvent(new WheelEvent('wheel', { deltaX: 40, deltaY: 30, clientX: x, clientY: y, bubbles: true, cancelable: true })); await rest(); });
+    const m = await p.evaluate(() => near());
+    assert.ok(Math.abs(m.x - n.x + 40) < 1 && Math.abs(m.y - n.y + 30) < 1, JSON.stringify([n, m]));
+    await p.keyboard.press('Escape');
+    await p.evaluate(() => rest());
+    assert.equal((await p.evaluate(() => near())).close, false);
+    for (const how of [{ gone: true }, { reducedMotion: 'reduce' }]) {
+      const q = await open(`${TOOL}#a=tide&b=seven`, { ...PHONE, ...how });
+      await q.evaluate(FINGERS);
+      await q.touchscreen.tap(200, 300);
+      await q.touchscreen.tap(200, 300);
+      assert.deepEqual([await q.evaluate(() => near().z), (await state(q)).side], [2.4, 'a']);
+      await q.evaluate(() => pull([200, 300], [150, 260]));
+      assert.ok((await q.evaluate(() => near())).x < 1);
+      await q.touchscreen.tap(200, 300);
+      await q.waitForFunction(() => unposted.state.side === 'b');
+      await q.tap('#far');
+      assert.deepEqual(await q.evaluate(() => near()), { z: 1, x: 0, y: 0, close: false });
+    }
   },
 
   async 'the settings on a phone leave the device in sight, and go when pushed down'({ open }) {

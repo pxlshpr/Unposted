@@ -131,10 +131,27 @@ export function stand(views, room, { gap = 0, most = 9, plain = false } = {}) {
   let at = row ? (room.w - all('w') * k - gaps) / 2 : (room.h - all('h') * k - gaps) / 2;
   views.forEach((v, i) => {
     const w = out[i].w * k, h = out[i].h * k, [x, y] = row ? [at, (room.h - h) / 2] : [(room.w - w) / 2, at];
-    v.place(v.dev, v.framed, k, Math.round(room.x + x), Math.round(room.y + y), plain);
+    v.rest = { x: Math.round(room.x + x), y: Math.round(room.y + y), w, h };
+    v.place(v.dev, v.framed, k, v.rest.x, v.rest.y, plain);
     at += (row ? w : h) + gap;
   });
   return k;
+}
+
+const SHARES = new Set(['body', 'hair', 'desk', 'press', 'foldv', 'foldh', 'k0', 'k1', 'k2', 'k3', 'k4']);      // what of a body isn't a length
+/** A body as it is seen through a lens (near.js). */
+function through({ z, x, y }, a) {
+  if (z === 1 && !x && !y) return a;
+  const out = { ...a };
+  for (const n in a) if (!SHARES.has(n)) out[n] = a[n] * z;
+  out.x += x;
+  out.y += y;
+  return out;
+}
+/** A window's outline, its corners in steps, as the page's pictures have them. */
+function stepped(l, t, r, b, c) {
+  const s = c / 3, up = [[0, 3], [1, 3], [1, 1], [3, 1], [3, 0]], all = [...up.map(([x, y]) => [l + x * s, t + y * s]), ...up.toReversed().map(([x, y]) => [r - x * s, t + y * s]), ...up.map(([x, y]) => [r - x * s, b - y * s]), ...up.toReversed().map(([x, y]) => [l + x * s, b - y * s])];
+  return `polygon(${all.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(',')})`;
 }
 
 export class View {
@@ -142,15 +159,17 @@ export class View {
 
   constructor(root) {
     const key = (i) => el('i', `key ${i < 2 ? 'r' : 'l'}`), P = (this.p = {
-      shade: el('i', 'shade'), desk: el('span', 'desk', '<i></i><b></b>'), keys: [0, 1, 2, 3, 4].map(key), screen: el('div', 'screen'), leaf: el('i', 'leaf'), foldv: el('i', 'fold v'), foldh: el('i', 'fold h'),
+      ground: el('i', 'beside'), shade: el('i', 'shade'), desk: el('span', 'desk', '<i></i><b></b>'), keys: [0, 1, 2, 3, 4].map(key), screen: el('div', 'screen'), leaf: el('i', 'leaf'), foldv: el('i', 'fold v'), foldh: el('i', 'fold h'),
       hair: el('i', 'hair'), bar: el('div', 'win', `<i></i><i></i><i></i><span>${icon('back', 13)}</span>`), rim: el('i', 'rim'), press: el('i', 'press'), cut: el('i', 'cut', '<b>instagram.com</b>'),
     });
     this.root = root;
-    root.replaceChildren(P.shade, P.desk, ...P.keys, P.rim, P.screen, P.leaf, P.foldv, P.foldh, P.hair, P.bar, P.press, P.cut);
+    root.replaceChildren(P.ground, P.shade, P.desk, ...P.keys, P.rim, P.screen, P.leaf, P.foldv, P.foldh, P.hair, P.bar, P.press, P.cut);
     this.flight = el('div', 'flight', '<div class="m"></div><canvas class="px" style="display:none"></canvas>');
     this.m = this.flight.firstElementChild;
     this.pixels = new Pixels(this.flight.lastElementChild);
     this.body = new Spring((a) => this.#shape(a));
+    this.lens = new Spring(() => { if ('x' in this.body.at) this.#shape(this.body.at); });          // what it is seen through (near.js): all of it, until somebody looks closer
+    this.lens.set({ z: 1, x: 0, y: 0 });
     this.m.addEventListener('scroll', () => this.#dots(), { passive: true, capture: true });
   }
 
@@ -166,11 +185,26 @@ export class View {
   }
 
   /** Begins as the other one is: it comes out of it. */
-  out(of) { this.body.set({ ...of.body.at }); this.dark = of.dark; }
+  out(of) { this.lens.set({ ...of.lens.at }); this.body.set({ ...of.body.at }); this.dark = of.dark; }
 
-  #shape(a) {
-    const p = this.p, px = (n) => `${Math.max(0, n).toFixed(2)}px`, at = (e, x, y, w, h) => { const s = e.style; s.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`; if (w != null) s.width = px(w); if (h != null) s.height = px(h); return s; };
+  /** The stage's own corner has moved, by x, y: what stands on it hasn't. */
+  shift({ x, y }) { const { z } = this.lens.at; this.body.shift({ x, y }); this.lens.shift({ x: x * (1 - z), y: y * (1 - z), l: x, r: x, t: y, b: y }); }
+
+  /** From where it is seen by itself, for as long as `go` takes: for a picture of it. None of that gets onto the screen. */
+  whole(go) {
+    const at = this.lens.at;
+    this.lens.at = { z: 1, x: 0, y: 0 };
+    this.#shape(this.body.at);
+    try { return go(); } finally { this.lens.at = at; this.#shape(this.body.at); }
+  }
+
+  #shape(body) {
+    const { lens: { at: glass }, p } = this, a = through(glass, body), near = Math.min(1, Math.max(0, (glass.z - 1) * 5)), px = (n) => `${Math.max(0, n).toFixed(2)}px`, at = (e, x, y, w, h) => { const s = e.style; s.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`; if (w != null) s.width = px(w); if (h != null) s.height = px(h); return s; };
     const X = a.x - a.left, Y = a.y - a.top, W = a.w + a.left + a.right, H = a.h + a.top + a.foot, k = a.k, there = (n) => String(Math.min(1, Math.max(0, n)).toFixed(3));
+    const { l, t, r, b, c } = glass, wide = (1 - near) * 80;                             // looked at closely it is seen through a window, which closes around it as it comes nearer
+    this.root.style.clipPath = near ? stepped(l - wide, t - wide, r + wide, b + wide, c) : '';
+    p.ground.style.opacity = there((glass.z - 1) * 1.6);
+    if (near) at(p.ground, l, t, r - l, b - t);
     at(p.screen, a.x, a.y, a.w, a.h).borderRadius = px(a.r);
     for (const l of this.layers) l.el.style.transform = `scale(${a.w / l.w})`;
     const rim = at(p.rim, X, Y, W, H);                                                  // the body lies under the screen, so nothing shines through at its corners
@@ -218,7 +252,7 @@ export class View {
   }
 
   get layer() { return this.layers.at(-1); }
-  get scale() { return (this.body.at.w ?? this.layer.w) / this.layer.w; }
+  get scale() { return ((this.body.at.w ?? this.layer.w) * this.lens.at.z) / this.layer.w; }
 
   #layer(o, plain) {
     const d = o.device, s = scene(o), e = el('div', s.cls, s.html), ig = e.firstElementChild, old = this.layer, place = `${o.screen}|${d.id}|${d.w}x${d.h}`;
@@ -227,7 +261,7 @@ export class View {
     const was = old && !plain ? { scale: this.scale, parts: old.parts.map((p) => ({ ...p, at: box(p.by), on: Number(p.el.style.opacity || 1), size: (gsap.getProperty(p.el, 'scaleY') || 1), look: p.k === 'glass' ? glassOf(p.el) : null })), hero: old.hero && { ...box(this.flight), r: this.win.r * this.scale }, tone: old.tone } : null;
     ig.prepend(ground);
     e.style.cssText = `width:${d.w}px;height:${d.h}px;${s.vars}`;
-    if ('w' in this.body.at) e.style.transform = `scale(${this.body.at.w / d.w})`;
+    if ('w' in this.body.at) e.style.transform = `scale(${(this.body.at.w * this.lens.at.z) / d.w})`;
     this.p.screen.append(e);
     const at = this.#at();                                                              // a picture that is moved in the page forgets how far it was swiped
     if (hero) hero.prepend(this.flight); else this.flight.remove();
@@ -333,8 +367,10 @@ export class View {
     }
   }
 
-  // The screen's own dots in one of its points, once it stands still.
-  get dots() { return ((this.body.to?.w ?? this.layer.w) / this.layer.w) * dpr(); }
+  // The screen's own dots in one of its points, once it stands still. Looked at closely there are more of them, but none that a picture hasn't got.
+  get dots() { const n = ((this.body.to?.w ?? this.layer.w) / this.layer.w) * dpr(), { z } = this.lens.to; return z > 1 ? Math.max(n, Math.min(n * z, 1080 / this.home.w)) : n; }
+  /** It is as large as it will be: what is drawn dot by dot is drawn for that. */
+  sharp() { if (this.bled && this.layer?.hero) this.#fill(); }
 
   /** face: { id, files, ratio, alt, bleed: { room, how, x, y } or null }. */
   #look(face, how) {
@@ -367,7 +403,7 @@ export class View {
       [old.width, old.height] = [Math.round(w), Math.round(h)];
       g.fillStyle = this.dark ? '#25292e' : '#eff1f3';                                  // what Instagram itself shows where a picture is still to come
       g.fillRect(0, 0, w, h);
-      this.pixels.start({ old, ship: how.ship, within: this.p.screen, last: 1.05, w, h, tint: this.#tint(face, m.el, old) });
+      this.pixels.start({ old, ship: how.ship, within: this.sight, last: 1.05, w, h, tint: this.#tint(face, m.el, old) });
       this.pixels.draw(0, this.win.w, this.win.h);
       this.#run(1, 1.05, () => this.pixels.stop(), 'none');
     };
@@ -377,7 +413,7 @@ export class View {
   // What is there now, kept, to be taken away by pixels.
   #before(how) {
     const k = this.dots;
-    return { old: snapshot(this.m.firstElementChild, this.pixels, this.win.w * k, this.win.h * k), w: this.home.w * k, h: this.home.h * k, way: how.way, ship: how.ship, within: this.p.screen };
+    return { old: snapshot(this.m.firstElementChild, this.pixels, this.win.w * k, this.win.h * k), w: this.home.w * k, h: this.home.h * k, way: how.way, ship: how.ship, within: this.sight };
   }
   // The next one's colours: from itself, from a little one of it (a film takes a moment to show anything), or else what was there falls into its own.
   #tint(face, e, old) { const r = this.home.w / this.home.h; return tints(seen(e), r) ?? tints(seen(face.little?.()), r) ?? tints(old, r); }
@@ -428,11 +464,11 @@ export class View {
   }
   pull(p) { if (this.back) this.pixels.draw(Math.min(0.97, Math.max(0, p)), this.win.w, this.win.h); }
   /** It is let go: on to the next one, or back to the one before. */
-  let(go) {
+  let(go, last = 0.16 + 0.34 * (1 - this.pixels.p)) {
     const b = this.back;
     if (!b) return;
     this.back = null;
-    if (go) return this.#run(1, 0.16 + 0.34 * (1 - this.pixels.p), () => this.pixels.stop());
+    if (go) return this.#run(1, last, () => this.pixels.stop());
     this.face = b.face;                                                                 // from here on it is that one again, whatever comes next
     this.#run(0, 0.12 + 0.3 * this.pixels.p, () => { this.bled = b.bled; this.#swap(b.el, b.at); this.pixels.stop(); });
   }
@@ -447,6 +483,12 @@ export class View {
 
   /** The film in it goes on. One that has only just been put there reads what it is given a moment later. */
   play() { const f = this.m.querySelector('flick-video'); if (f) queueMicrotask(() => { if (f.isConnected) f.play?.()?.catch?.(() => {}); }); }
+
+  // What can be seen of the screen: all of it, or as much as is in its window.
+  sight = { getBoundingClientRect: () => {
+    const s = this.p.screen.getBoundingClientRect(), g = this.lens.at.z > 1 ? this.p.ground.getBoundingClientRect() : s;
+    return { left: Math.max(s.left, g.left), top: Math.max(s.top, g.top), right: Math.min(s.right, g.right), bottom: Math.min(s.bottom, g.bottom) };
+  } };
 
   /* ---- The marks: what stands on the picture ---- */
   marks(html) {

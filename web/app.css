@@ -27,7 +27,11 @@ a.brand::after { content: ""; position: absolute; inset: -9px; }                
 #star[aria-pressed="true"]::before { opacity: 0; }
 #star[aria-pressed="true"] svg { color: var(--gold); filter: drop-shadow(0 2px 0 var(--night)) drop-shadow(0 -2px 0 var(--night)) drop-shadow(2px 0 0 var(--night)) drop-shadow(-2px 0 0 var(--night)); }
 
-#stage { position: relative; flex: 1; min-height: 0; touch-action: pan-y; }
+#stage { position: relative; flex: 1; min-height: 0; touch-action: pan-y; -webkit-touch-callout: none; }
+#stage.near, #stage.near * { touch-action: none; }                                      /* looked at closely, every finger moves it about */
+#far { position: absolute; z-index: 5; left: 0; top: 0; animation: comes .24s .06s backwards; }
+@keyframes comes { from { opacity: 0; scale: .6; } }
+#far, #back { background: var(--ink); color: var(--ground); }
 .slot { position: absolute; left: 0; top: 0; }
 .empty { position: absolute; inset: 0; padding: 30px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; color: var(--soft); }
 .empty .crew { width: 74px; height: 74px; margin-bottom: 12px; }
@@ -117,7 +121,7 @@ body.drop::after { content: "Let go, and it’s in. It stays in your browser."; 
 /* ---- Full: only the post, on this very screen ---- */
 body.full .top, body.full .screens, body.full .strip-of, body.full .panel { display: none !important; }
 body.full .ab { position: fixed; z-index: 9; left: 12px; right: 68px; bottom: calc(12px + var(--foot-room)); width: max-content; max-width: calc(100% - 80px); margin: 0 auto; }
-#back { position: fixed; z-index: 9; right: 12px; bottom: calc(12px + var(--foot-room)); background: var(--ink); color: var(--ground); }
+#back { position: fixed; z-index: 9; right: 12px; bottom: calc(12px + var(--foot-room)); }
 .full #back, .full .ab { transition: opacity .4s; }
 .full.hushed #back:not(:focus-visible), .full.hushed .ab { opacity: 0; pointer-events: none; }
 

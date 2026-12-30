@@ -121,10 +121,11 @@ export async function snap(views, { dots = 3, pad = 40, ground = '' } = {}) {
   const stands = views.map((v) => ({ ...v.body.at }));                                   // as they stand now: everything goes by this, whatever the page does meanwhile
   const at = stands.map((b) => ({ x: b.x - b.left, y: b.y - b.top, r: b.x + b.w + b.right, b: b.y + b.h + b.foot + (b.desk > 0.5 ? 92 * b.k : 0) })), points = stands[0].w / views[0].layer.w, p = pad * points;
   const x = Math.min(...at.map((a) => a.x)) - p, y = Math.min(...at.map((a) => a.y)) - p, w = Math.max(...at.map((a) => a.r)) + p - x, h = Math.max(...at.map((a) => a.b)) + p - y, k = Math.min(dots / points, Math.sqrt(MOST / (w * h)));
-  const all = document.createElement('div'), under = (g) => { for (const b of stands) body(g, b); }, o = views[0].root.getBoundingClientRect();
-  all.append(...views.map((v) => copy(v.root, k)));
+  const all = document.createElement('div'), under = (g) => { for (const b of stands) body(g, b); }, o = views[0].root.getBoundingClientRect(), panes = views.flatMap((v) => [...v.root.querySelectorAll('.glass')]);
+  // all of each, however closely somebody looks at it
+  const boxes = views.reduceRight((go, v) => () => v.whole(go), () => { all.append(...views.map((v) => copy(v.root, k))); return panes.map((e) => e.getBoundingClientRect()); })();
   // The glass: what is under it is drawn first, by itself, and lies in it out of focus
-  const panes = views.flatMap((v) => [...v.root.querySelectorAll('.glass')]), boxes = panes.map((e) => e.getBoundingClientRect()), glass = [...all.querySelectorAll('.glass')], one = 1 / points, frosted = (e) => !/^(none)?$/.test(getComputedStyle(e).backdropFilter ?? getComputedStyle(e).webkitBackdropFilter ?? '');
+  const glass = [...all.querySelectorAll('.glass')], one = 1 / points, frosted = (e) => !/^(none)?$/.test(getComputedStyle(e).backdropFilter ?? getComputedStyle(e).webkitBackdropFilter ?? '');
   if (panes.some(frosted)) {
     const bare = all.cloneNode(true);
     for (const e of bare.querySelectorAll('.tabs')) e.style.visibility = 'hidden';

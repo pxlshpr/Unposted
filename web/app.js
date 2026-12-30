@@ -5,7 +5,8 @@ import { bleed, blob, HOWS, SHAPES } from './bleed.js';
 import { cropped, judge, light, marks } from './checks.js';
 import { DEVICES, device } from './devices.js';
 import { safe, SCREENS } from './instagram.js';
-import { again, glide, LAST, moves, settle } from './move.js';
+import { again, glide, LAST, later as after, moves, settle } from './move.js';
+import { hand, SOON } from './hand.js';
 import { patch } from './patch.js';
 import { Stage } from './stage.js';
 import { format, parse } from './state.js';
@@ -13,7 +14,7 @@ import { ahead, covered, still } from './view.js';
 
 const $ = (id) => document.getElementById(id), root = document.documentElement, TITLE = document.title;
 const P = await ({ own: () => import('./own.js'), written: () => import('./written.js') }[root.dataset.posts] ?? (() => import('./folder.js')))(), { src } = P;      // where the posts come from
-for (const [id, name] of [['compare', 'compare'], ['open', 'settings'], ['shut', 'close'], ['full', 'full'], ['star', 'star'], ['back', 'close'], ['put', 'close']]) $(id).innerHTML = icon(name);
+for (const [id, name] of [['compare', 'compare'], ['open', 'settings'], ['shut', 'close'], ['full', 'full'], ['star', 'star'], ['back', 'close'], ['far', 'close'], ['put', 'close']]) $(id).innerHTML = icon(name);
 $('brand').innerHTML = `${crew('#38BDF8')}<b>Unposted</b>`;
 
 let L = { designs: [], pairs: [], account: {}, counts: {} }, S = parse(location.hash), dusk = false, full = false, first = true;
@@ -118,6 +119,7 @@ function show(view, d, w, how) {
   if (view.marked !== sig) { view.marked = sig; view.marks(S.marks && !alone() ? marks(view.layer.over, lights.get(key(d)), S.screen === 'home') : ''); }
 }
 
+let before = '';
 /** Brings the page to what the state says. how: { way: [x, y], the side the next picture's pixels come from; ship: the ship shoots them; now: no movement for a bleed under a thumb }. */
 function draw(how = {}) {
   const w = where(), both = !!S.b && S.side === 'both', st = $('stage'), stood = st.getBoundingClientRect();
@@ -131,8 +133,10 @@ function draw(how = {}) {
   if (how.ship) how = { ...how, ship: shipAt() };
   // the bars may have come or gone: what stands on the stage stays where it was
   const stands = st.getBoundingClientRect(), dx = stood.left - stands.left, dy = stood.top - stands.top;
-  if (dx || dy) for (const v of pair.views) v.body.shift({ x: dx, y: dy });
+  if (dx || dy) for (const v of pair.views) v.shift({ x: dx, y: dy });
   if (L.designs.length) {
+    const what = [S.screen, w.id, S.frame].join();
+    if (what !== before) { before = what; pair.far(); }                                 // another screen is seen whole first; another design at the same spot
     pair.show(both ? 'both' : side(), { ...S, w }, how);
     fit();
   }
@@ -142,8 +146,8 @@ function draw(how = {}) {
 
 function fit(plain = false) {
   const st = $('stage'), sheet = innerWidth < 900 && !full && $('panel').classList.contains('up') ? st.getBoundingClientRect().bottom - (innerHeight - $('panel').offsetHeight - 24) : 0, sw = st.clientWidth, sh = st.clientHeight - Math.max(0, sheet), bare = full || S.on === 'own', small = innerWidth < 900;
-  const px = bare ? 0 : small ? 14 : 50, py = bare ? 0 : small ? 8 : 18, gap = small ? 12 : 56, most = small ? 1.4 : 1.15;
-  pair.fit({ x: px, y: py, w: sw - px * 2, h: sh - py * 2 }, { gap, most, plain });
+  const px = bare ? 0 : small ? 14 : 50, py = bare ? 0 : small ? 8 : 18, gap = small ? 12 : 56, most = small ? 1.4 : 1.15, edge = bare ? 0 : small ? 8 : 18;
+  pair.fit({ x: px, y: py, w: sw - px * 2, h: sh - py * 2 }, { gap, most, plain, all: { x: edge, y: edge / 2, w: sw - edge * 2, h: sh - edge, c: bare ? 0 : 12 } });
 }
 
 /** What is likely to be asked for next is fetched while nothing else goes on. */
@@ -321,6 +325,7 @@ function up(on) {
   $('open').setAttribute('aria-expanded', on);
   if (on) panel();
   fit();
+  if (!on) closely();
 }
 /** On a phone the sheet goes once something has been asked for that is to be looked at. */
 const tuck = () => { if (innerWidth < 900 && $('panel').classList.contains('up')) up(false); };
@@ -358,11 +363,20 @@ async function inspect() {
 
 /* ---- Doing things ---- */
 function set(patch, again = true, how = {}) {
+  undo?.();
   const was = S[side()];
   Object.assign(S, patch);
   const now = S[side()], at = (id) => L.designs.findIndex((d) => d.id === id);
   draw({ way: patch.screen ? [0, 1] : [at(now) >= at(was) ? 1 : -1, 0], ...how });
   if (again && seen()) panel();
+  if (patch.on || patch.side === 'both') closely();
+}
+/** Said once, when what stands there is too small to be read, and not to somebody who has found out. */
+let told = !!localStorage.getItem('unposted:closer');
+function closely() {
+  if (told || pair.k > 0.5 || !matchMedia('(pointer: coarse)').matches || $('panel').classList.contains('up')) return;
+  told = true;
+  setTimeout(() => { if (!pair.close) say('Double-tap to look closer'); }, 800);
 }
 function choose(id, how) {
   if (!S.b) return set({ a: id }, true, how);
@@ -479,6 +493,8 @@ let hides;
 function whole(on) { full = on; if (on) up(false); draw(); ours(); }
 function ours() { document.body.classList.remove('hushed'); clearTimeout(hides); if (full) hides = setTimeout(() => document.body.classList.add('hushed'), 2600); }
 for (const n of ['pointerdown', 'pointermove']) addEventListener(n, () => { if (full) ours(); }, true);
+/** One step back: from closer to all of it, from the whole screen to the tool. */
+const back = () => (pair.close ? pair.far() : full ? whole(false) : up(false));
 
 const ACT = {
   on: (v) => set({ on: v }), frame: () => set({ frame: !S.frame }), chrome: () => set({ chrome: !S.chrome }), dark: (v) => set({ dark: v === 'dark' }), marks: () => set({ marks: !S.marks }),
@@ -511,7 +527,8 @@ $('compare').addEventListener('click', compare);
 $('open').addEventListener('click', () => up(!$('panel').classList.contains('up')));
 $('shut').addEventListener('click', () => up(false));
 $('full').addEventListener('click', () => whole(true));
-$('back').addEventListener('click', () => whole(false));
+$('back').addEventListener('click', back);
+$('far').addEventListener('click', back);
 $('put').addEventListener('click', () => $('made').close());
 $('made').addEventListener('click', (e) => { if (e.target === $('made')) $('made').close(); });
 $('made').addEventListener('close', () => { for (const i of $('pics').children) URL.revokeObjectURL(i.src); $('pics').replaceChildren(); });
@@ -530,43 +547,30 @@ for (const n of ['pointerup', 'pointercancel']) $('grip').addEventListener(n, (e
   if (by > 110 || by / Math.max(1, e.timeStamp - t) > 0.5) up(false);
 });
 
-// On the picture itself: a tap goes between the two; pushed aside, the next post comes in as far as it is pushed. Scrolling the feed stays the feed's.
-let hand = null;
+// On the picture itself: a tap goes between the two; pushed aside, the next post comes in; and closer, and about in it (hand.js).
 const stage = $('stage');
-stage.addEventListener('pointerdown', (e) => {
-  if (!e.isPrimary || e.button) return;
-  hand = { x: e.clientX, y: e.clientY, t: e.timeStamp, own: !!e.target.closest('.swipe'), view: pair.one, last: [e.clientX, e.timeStamp], fast: 0 };
+let undo = null;                                                                       // takes back what a tap has begun: a second one means something else
+/** Something for a tap, once it is sure to be the only one. */
+const once = (go, unless = () => {}) => { const off = after(SOON, () => { undo = null; go(); }); undo = () => { undo = null; off(); unless(); }; };
+const hands = hand(stage, pair, {
+  tap(on, view) {
+    const film = on.closest('flick-video');
+    if (S.b && S.side !== 'both') {                                                     // the other one begins to come at once, and comes when no second tap does
+      const to = S.side === 'a' ? 'b' : 'a', way = [to === 'b' ? 1 : -1, 0], v = pair.one, begun = v.peek(faceOf(find(S[to])), way), p = { p: 0.06 }, comes = begun && gsap.to(p, { p: 0.2, duration: SOON, ease: 'none', onUpdate: () => v.pull(p.p) });
+      once(() => { if (begun) v.let(true, 0.3); set({ side: to }, true, { way, last: 0.34 }); }, () => { if (begun) { comes.kill(); v.let(false); } });
+    } else if (film?.paused) { film.play(); undo = () => { undo = null; film.pause(); }; } else if (film) once(() => film.toggle());
+    if (!on.closest('.slot')) tuck();
+  },
+  twice: () => undo?.(),
+  beside: (n) => { const d = S.side !== 'both' && L.designs.length > 1 && beside(n); return d ? { face: faceOf(d), take: (way) => set({ [side()]: d.id }, true, { way }) } : null; },
 });
-stage.addEventListener('pointermove', (e) => {
-  if (!hand || !e.isPrimary || hand.own || L.designs.length < 2) return;
-  const dx = e.clientX - hand.x, dy = e.clientY - hand.y, [x, t] = hand.last;
-  if (!hand.n) {
-    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return void (hand = null);
-    if (Math.abs(dx) < 12 || S.side === 'both') return;
-    hand.n = dx < 0 ? 1 : -1;
-    hand.next = beside(hand.n);
-    hand.pulls = hand.view.peek(faceOf(hand.next), [hand.n, 0]);
-    hand.x += Math.sign(dx) * 12;
-    try { stage.setPointerCapture(e.pointerId); } catch { /* the pointer is gone already */ }
-  }
-  if (e.timeStamp - t > 8) { hand.fast = hand.fast * 0.4 + ((e.clientX - x) / (e.timeStamp - t)) * 0.6; hand.last = [e.clientX, e.timeStamp]; }
-  hand.far = Math.max(0, (-(e.clientX - hand.x) * hand.n) / Math.min(stage.clientWidth * 0.86, 420));
-  if (hand.pulls) hand.view.pull(hand.far);
-});
-const away = (e) => {
-  const h = hand;
-  hand = null;
-  if (!h?.n) return;
-  h.done = true;
-  gone = e.timeStamp;
-  const go = e.type === 'pointerup' && (h.far > 0.36 || (-h.fast * h.n > 0.35 && h.far > 0.04));
-  if (h.pulls) h.view.let(go);
-  if (go) set({ [side()]: h.next.id }, true, { way: [h.n, 0] });
+pair.seen = () => {
+  const { close, views } = pair, p = views.filter((v) => !v.root.hidden && v.pane).map((v) => v.pane).sort((a, b) => a.y - b.y || a.x - b.x).at(-1);
+  stage.classList.toggle('near', close);
+  $('far').hidden = !close || full;
+  if (close && !told) { told = true; localStorage.setItem('unposted:closer', 1); }
+  if (p) $('far').style.translate = `${p.x + p.w - 52}px ${p.y + p.h - 52}px`;
 };
-let gone = 0;                                                                          // when a push ended: the click that follows it isn't a tap
-stage.addEventListener('pointerup', away);
-stage.addEventListener('pointercancel', away);
-stage.addEventListener('click', (e) => { if (e.timeStamp - gone > 80 && S.b && S.side !== 'both') flip(); else if (!e.target.closest('.slot')) tuck(); });
 
 // On a website: what is dropped or pasted anywhere goes in, a folder too.
 if (P.own) {
@@ -607,7 +611,8 @@ addEventListener('keydown', (e) => {
   else if (k === 'd') set({ dark: !dark() });
   else if (k === 'm' && L.checks !== false) ACT.marks();
   else if (k === 's') pick();
-  else if (k === 'escape') full ? whole(false) : up(false);
+  else if (k === 'z') { const { x, y, w, h } = pair.one.pane; hands.closer([x + w / 2, y + h / 2]); }
+  else if (k === 'escape') back();
   else if (screens[Number(k) - 1]) set({ screen: screens[Number(k) - 1].id });
   else return;
   e.preventDefault();
@@ -642,4 +647,4 @@ load().then(() => {
   const says = L.demo ? 'Put in your own: it stays on this device.' : L.hello;
   if (says && innerWidth < 900 && !$('strip').hidden) setTimeout(() => { if (!hushed && !$('panel').classList.contains('up')) tell(says, $('strip').children[L.demo ? 0 : 1]); }, 1900);
 }).catch((e) => say(e.message));
-Object.assign(window, { unposted: { get state() { return S; }, get list() { return L; }, get finds() { return finds; }, get views() { return pair.views; }, set, whole, choose, step } });
+Object.assign(window, { unposted: { get state() { return S; }, get list() { return L; }, get finds() { return finds; }, get views() { return pair.views; }, get pair() { return pair; }, set, whole, choose, step } });
