@@ -266,9 +266,8 @@ body.full .ab { position: fixed; z-index: 9; left: 0; right: 0; bottom: 12px; wi
   body.sheet::after { right: 309px; }
   .top { padding-left: 40px; padding-right: 26px; }
   .sheet .top { padding-right: 18px; }
-  .panel, .panel.up { width: 310px; }
-  .panel:not(.up) { visibility: hidden; transition: visibility 0s .38s; }
-  .panel.up { transition: none; }
+  .panel, .panel.up { position: fixed; left: auto; right: 0; top: 0; bottom: 0; width: 310px; transition: transform var(--in); }
+  .panel:not(.up) { visibility: hidden; transform: translateX(310px); transition: transform var(--in), visibility 0s .38s; }
   #open, #shut { display: grid; }
   .screens button { padding: 0 11px; font-size: 25px; }
   .at-line::after { left: 11px; right: 11px; }

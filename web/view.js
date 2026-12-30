@@ -78,7 +78,8 @@ function around(e) {
 
 /* ---- The parts of a layer that move by themselves: the smallest things that have a name (data-k), and whatever holds none ---- */
 const TEXT = new Set(['name', 'cap']), STRETCH = new Set(['glass']);
-const glassOf = (e) => { const c = getComputedStyle(e), f = c.backdropFilter ?? c.webkitBackdropFilter; return { backgroundColor: c.backgroundColor, webkitBackdropFilter: !f || f === 'none' ? 'blur(0px) saturate(1)' : f }; };
+const FROST = 'backdropFilter' in document.documentElement.style ? 'backdropFilter' : 'webkitBackdropFilter';                  // Safari before 18 has it under a name of its own
+const glassOf = (e) => { const c = getComputedStyle(e), f = c[FROST]; return { backgroundColor: c.backgroundColor, [FROST]: !f || f === 'none' ? 'blur(0px) saturate(1)' : f }; };
 
 function parts(ig, hero) {
   const all = [], into = (e) => {
@@ -212,12 +213,14 @@ export class View {
     e.style.cssText = `width:${d.w}px;height:${d.h}px;${s.vars}`;
     if ('w' in this.body.at) e.style.transform = `scale(${this.body.at.w / d.w})`;
     this.p.screen.append(e);
+    const at = this.#at();                                                              // a picture that is moved in the page forgets how far it was swiped
     if (hero) hero.prepend(this.flight); else this.flight.remove();
     finish(e, o);
     const layer = { el: e, ig, hero, w: d.w, h: d.h, place, screen: o.screen, tone: getComputedStyle(ig).color, item: o.item };
     this.layers.push(layer);
     if (y != null && e.querySelector('.scroll')) e.querySelector('.scroll').scrollTop = y; else arrive(e, d);
     this.#rest();
+    if (at) this.m.firstElementChild.scrollLeft = at * this.m.firstElementChild.clientWidth;
     layer.over = covered(e);
     layer.parts = plain ? [] : parts(ig, hero);
     if (plain) { this.#clear(layer); layer.parts = parts(ig, hero); return; }
@@ -236,7 +239,7 @@ export class View {
       if (from && from.at.w && (p.k === 'status' || !under(from.at, lid))) {
         const size = TEXT.has(p.k) ? (was.scale * from.size) / k : from.at.h / m.h, sx = STRETCH.has(p.k) ? from.at.w / m.w : size, stays = same && (from.html === p.html || (p.k === 'status' && !!lid) || p.k === 'glass' || p.k.startsWith('tab-'));
         const x = (from.at.x - n.x - sx * (m.x - n.x)) / k, y = (from.at.y - n.y - size * (m.y - n.y)) / k;
-        if (stays && from.look) gsap.fromTo(p.el, from.look, { ...glassOf(p.el), duration: 0.3, ease: 'none', clearProps: 'backgroundColor,webkitBackdropFilter' });
+        if (stays && from.look) gsap.fromTo(p.el, from.look, { ...glassOf(p.el), duration: 0.3, ease: 'none', clearProps: `backgroundColor,${FROST}` });
         if (stays) { from.el.style.visibility = 'hidden'; if (from.on > 0.99 && Math.hypot(x, y) * k < 0.7 && Math.abs(size - 1) < 0.01) return; } else if (!(p.k === 'status' && lid)) gsap.to(from.el, { opacity: 0, duration: 0.12, ease: 'none' });
         gsap.fromTo(p.el, { x, y, scaleX: sx, scaleY: size, transformOrigin: '0 0' }, { x: 0, y: 0, scaleX: 1, scaleY: 1, duration: LAST, ease: settle, clearProps: 'transform,transformOrigin' });
         if (!stays || from.on < 0.99) gsap.fromTo(p.el, { opacity: stays ? from.on : 0 }, { opacity: 1, duration: 0.18, ease: 'none', clearProps: 'opacity' });
@@ -253,8 +256,9 @@ export class View {
     else if (home) gsap.fromTo(this.flight, { opacity: 0 }, { opacity: 1, duration: 0.24, clearProps: 'opacity' });
   }
 
-  // Everything under this one is gone.
+  // Everything under this one is gone. It may be gone itself, when others came quickly after it.
   #clear(layer) {
+    if (!this.layers.includes(layer)) return;
     while (this.layers.length && this.layers[0] !== layer) this.layers.shift().el.remove();
   }
 
@@ -424,8 +428,8 @@ export class View {
     h?.closest('.card')?.querySelectorAll('.dots i').forEach((e, k) => e.classList.toggle('on', k === i));
   }
 
-  /** The film in it goes on. */
-  play() { this.m.querySelector('flick-video')?.play?.()?.catch?.(() => {}); }
+  /** The film in it goes on. One that has only just been put there reads what it is given a moment later. */
+  play() { const f = this.m.querySelector('flick-video'); if (f) queueMicrotask(() => { if (f.isConnected) f.play?.()?.catch?.(() => {}); }); }
 
   /* ---- The marks: what stands on the picture ---- */
   marks(html) {

@@ -24,6 +24,9 @@ Meta's own advice for story and reel ads: keep the top 14 % (250 of 1920) and th
 - Under the picture: the icons' middle at 26.5 (24 across, the count 4 after it, 17 to the next), the caption at 62, the time at 87, the next post at 107.
 - The bar at the foot is glass: 27.7 in from either side, 60 high, 23 from the bottom; the capsule of the chosen tab 68 x 55.5.
 
+- What the feed cuts: a picture is shown from 1.91:1 to 3:4, the shapes Instagram takes (read on several guides, 30 Dec 2026); what is taller loses its
+  top and its foot. A film is cut at 4:5. **That one is not seen**: nobody writes how much of a 9:16 reel the feed leaves.
+
 ## A photo post opened from a link, a message or the grid (B)
 
 - It fills the screen on black, the picture in the middle; a bar for a comment stands at the foot, 83 high, with a field 48 high and 16 in.

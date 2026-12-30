@@ -77,7 +77,7 @@ export class Pixels {
   /** At p, 0 to 1, in a window of w by h points: the canvas is as large as that, whatever its own dots are. */
   draw(p, w, h) {
     this.p = p;
-    if (!this.old) return;
+    if (!this.old || !(w > 0 && h > 0)) return;
     const { g, ship, tint: t } = this, W = this.canvas.width, H = this.canvas.height, side = w / ACROSS, rows = Math.max(1, Math.ceil(h / side - 0.02)), ch = (side * H) / h, cw = W / ACROSS, [wx, wy] = this.way;
     const spread = ship ? 0.4 : SPREAD, scatter = ship ? 0.16 : SCATTER, life = 1 - spread - scatter, FLY = ship ? 0.5 : 0.62, POP = ship ? 0.66 : FLY, sky = this.sky?.getContext('2d');
     sky?.clearRect(0, 0, this.sky.width, this.sky.height);

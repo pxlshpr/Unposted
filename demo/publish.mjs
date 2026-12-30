@@ -16,6 +16,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, 
 import { homedir, hostname, tmpdir, userInfo } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildSync } from 'esbuild';
 import { read } from '../lib/read.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), web = join(here, '../web'), hidden = process.argv.includes('--hidden'), [site, address] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -26,20 +27,19 @@ const work = mkdtempSync(join(tmpdir(), 'unposted-publish-')), out = join(work, 
 const text = (f) => readFileSync(f, 'utf8'), mark = (s) => createHash('sha256').update(s).digest('hex').slice(0, 8);
 const put = (name, data) => { const f = join(out, name); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, data); return name; };
 const swap = (s, a, b) => { if (s.split(a).length !== 2) throw new Error(`not there, or more than once: ${a}`); return s.replace(a, () => b); };
-const pack = (...args) => execFileSync('npx', ['--yes', 'esbuild@0.25', ...args, '--minify', '--legal-comments=none', '--log-level=warning'], { maxBuffer: 1e8 }).toString();
+const pack = (file, o = {}) => buildSync({ entryPoints: [file], write: false, minify: true, legalComments: 'none', logLevel: 'warning', target: ['safari16.4', 'chrome105', 'firefox120'], ...o }).outputFiles[0].text;
 
 /* ---- The scripts and the styles, each packed into one file with a name of its own; Flick by itself, for it is only needed for a film ---- */
 cpSync(web, parts, { recursive: true });
 writeFileSync(join(parts, 'app.js'), swap(`import * as own from './own.js';\n${text(join(web, 'app.js'))}`, "await (root.dataset.posts === 'own' ? import('./own.js') : import('./folder.js'))", 'own'));
-const TARGET = '--target=es2022,safari16.4,chrome105,firefox120';
-const flick = pack(join(parts, 'flick.js'), '--format=esm', TARGET), flickName = put(`flick-${mark(flick)}.js`, flick);
-export const script = (file, name, more = []) => {
-  const js = pack(join(parts, file), '--bundle', '--format=esm', '--external:./flick.js', TARGET, ...more).replaceAll('./flick.js', `./${flickName}`);
+const flick = pack(join(parts, 'flick.js'), { format: 'esm' }), flickName = put(`flick-${mark(flick)}.js`, flick);
+const script = (file, name) => {
+  const js = pack(join(parts, file), { bundle: true, format: 'esm', external: ['./flick.js'] }).replaceAll('./flick.js', `./${flickName}`);
   return put(`${name}-${mark(js)}.js`, js);
 };
 const styles = (files, name) => {
   writeFileSync(join(parts, `${name}.all.css`), files.map((f) => text(join(parts, f))).join('\n'));
-  const css = pack(join(parts, `${name}.all.css`), '--target=safari16.4,chrome105,firefox120');
+  const css = pack(join(parts, `${name}.all.css`));
   return put(`${name}-${mark(css)}.css`, css);
 };
 const js = script('app.js', 'tool'), css = styles(['app.css', 'instagram.css', 'devices.css'], 'tool');

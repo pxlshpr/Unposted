@@ -1,0 +1,333 @@
+// The page itself, in the engines of Safari, Chrome and Firefox, on a phone and on a computer: every kind of address, everything that can be
+// touched, many things at once, and what a visitor puts in on a website.
+//
+//   node test/page.mjs                  all of it, about a minute an engine
+//   node test/page.mjs webkit cold a_visitor   one engine, and only the checks whose names begin like this
+//
+// It needs playwright-core and its browsers (npx playwright-core install webkit chromium firefox). PLAYWRIGHT says where it is when it isn't here.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createReadStream, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { serve } from '../lib/serve.mjs';
+
+const pw = await import(process.env.PLAYWRIGHT ?? 'playwright-core').then((m) => m.default ?? m), here = fileURLToPath(new URL('..', import.meta.url)), BAKERY = join(here, 'examples/bakery');
+const words = process.argv.slice(2), ENGINES = ['webkit', 'chromium', 'firefox'], engines = ENGINES.filter((e) => !ENGINES.some((x) => words.includes(x)) || words.includes(e)), only = words.filter((w) => !ENGINES.includes(w)).map((w) => w.replaceAll('_', ' '));
+const PHONE = { viewport: { width: 402, height: 760 }, deviceScaleFactor: 2, hasTouch: true }, WIDE = { viewport: { width: 1300, height: 800 } }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ---- What it is tried on: the tool with the bakery, and the same put into a website ---- */
+const tool = await serve({ where: [BAKERY] }), TOOL = `http://127.0.0.1:${tool.port}/`;
+const site = mkdtempSync(join(tmpdir(), 'unposted-site-')), TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.mp4': 'video/mp4', '.woff2': 'font/woff2' };
+const web = createServer((q, r) => {
+  let f = join(site, decodeURIComponent(new URL(q.url, 'http://x').pathname));
+  try { if (statSync(f).isDirectory()) f = join(f, 'index.html'); } catch { return r.writeHead(404).end(); }
+  const n = statSync(f).size, m = /^bytes=(\d+)-(\d*)$/.exec(q.headers.range ?? ''), a = m ? +m[1] : 0, b = m?.[2] ? Math.min(+m[2], n - 1) : n - 1;
+  r.writeHead(m ? 206 : 200, { 'content-type': TYPE[extname(f)] ?? 'application/octet-stream', 'content-length': b - a + 1, 'accept-ranges': 'bytes', ...(m ? { 'content-range': `bytes ${a}-${b}/${n}` } : {}) });
+  createReadStream(f, { start: a, end: b }).pipe(r);
+});
+await new Promise((ok) => web.listen(0, '127.0.0.1', ok));
+const SITE = `http://127.0.0.1:${web.address().port}/unposted/`;
+execFileSync(process.execPath, [join(here, 'demo/publish.mjs'), site, 'https://example.com/unposted'], { stdio: ['ignore', 'ignore', 'inherit'] });
+execFileSync('cp', [join(here, 'node_modules/gsap/dist/gsap.min.js'), join(site, 'unposted/gsap.js')]);
+
+/* ---- Helpers that run in the page ---- */
+const IN = () => {
+  window.__bad = [];
+  addEventListener('error', (e) => __bad.push(`${e.message} ${e.filename}:${e.lineno}`));
+  addEventListener('unhandledrejection', (e) => __bad.push(String(e.reason?.stack ?? e.reason)));
+  window.rest = async (ms = 900) => { for (let t = 0, still = 0; t < ms * 4 && still < 4; t += 50) { await new Promise((r) => setTimeout(r, 50)); still = window.unposted && !unposted.views.some((v) => v.body.going || v.pixels.on || v.layers.length > 1) ? still + 1 : 0; } };
+  window.lies = () => unposted.views.filter((v) => !v.root.hidden).map((v) => { const a = v.body.at, s = document.getElementById('stage').getBoundingClientRect(); return { x: a.x - a.left, y: a.y - a.top, r: a.x + a.w + a.right, b: a.y + a.h + a.foot, W: s.width, H: s.height, layers: v.layers.length, dev: v.dev.id, k: a.w / v.layer.w }; });
+};
+const there = (p) => p.waitForFunction(() => window.unposted?.list?.designs?.length && document.querySelector('.slot .media, .slot .swipe'), null, { timeout: 15000 }), ready = (p) => there(p).then(() => p.evaluate(() => rest()));
+const state = (p) => p.evaluate(() => structuredClone(unposted.state));
+const png = (f) => { const b = readFileSync(f); assert.equal(b.toString('latin1', 1, 4), 'PNG'); return [b.readUInt32BE(16), b.readUInt32BE(20), b.length]; };
+
+const CHECKS = {
+  async 'cold, every address at every width'({ open }) {
+    const sizes = [[360, 700], [402, 760], [466, 560], [669, 830], [899, 800], [900, 560], [951, 560], [990, 700], [1080, 760], [1081, 760], [1300, 800], [1728, 1050]];
+    const kinds = ['', '#a=tide', '#a=tide&b=seven', '#a=tide&b=seven&v=b', '#a=tide&b=seven&v=both&on=duo-open', '#a=three&s=post&on=tablet', '#a=waves&s=story&on=desktop', '#a=seven&s=grid&t=dark&frame=0', '#a=tide&s=story&marks=1&insta=0', '#a=tide&bleed=tide/post:12:mirror', '#a=nothing&b=nowhere&s=what&on=ever'];
+    const jobs = sizes.flatMap(([width, height], i) => kinds.filter((_, j) => i % 3 === j % 3 || j < 5).map((k) => ({ width, height, k })));
+    await Promise.all([1, 2, 3].map(async () => {
+      const p = await open(TOOL, { viewport: { width: 500, height: 700 } });
+      for (let j; (j = jobs.shift()); ) {
+        await p.setViewportSize(j);
+        await p.goto('about:blank');
+        await p.goto(TOOL + j.k);
+        await there(p);
+        await p.waitForFunction(() => unposted.finds.size >= unposted.list.designs.length);                 // the line that says what gets covered has come, and the stage has its size
+        await p.waitForFunction(() => (window.__still = unposted.views.some((v) => v.body.going) ? 0 : (window.__still ?? 0) + 1) > 3);
+        const got = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth, inner: innerWidth, bad: __bad, on: lies() }));
+        assert.deepEqual(got.bad, [], JSON.stringify(j));
+        assert.ok(got.wide <= got.inner, `${JSON.stringify(j)}: ${got.wide} in a window of ${got.inner}`);
+        for (const v of got.on) assert.ok(v.x >= -1 && v.y >= -1 && v.r <= v.W + 1 && v.b <= v.H + 1 && v.k > 0.1, `${JSON.stringify(j)}: off the stage ${JSON.stringify(v)}`);
+        if (got.on.length > 1) { const [a, b] = got.on; assert.ok(a.r <= b.x + 1 || b.r <= a.x + 1 || a.b <= b.y + 1 || b.b <= a.y + 1, `${JSON.stringify(j)}: one over the other`); }
+      }
+    }));
+  },
+
+  async 'every device and every screen, touched one after the other'({ open }) {
+    const go = async (s) => {
+      const p = await open(TOOL, WIDE);
+      await p.click(`#screens [data-s="${s}"]`);
+      for (const on of await p.$$eval('.devices [data-v]', (all) => all.map((b) => b.dataset.v))) {
+        await p.evaluate((v) => document.querySelector(`.devices [data-v="${v}"]`).click(), on);
+        await p.evaluate(() => rest());
+        const [v] = await p.evaluate(() => lies()), st = await state(p), hero = await p.evaluate(() => { const r = document.querySelector('#a .flight')?.getBoundingClientRect(), m = document.querySelector('#a .media')?.getBoundingClientRect(); return r && [r.width, r.height, m.width, m.height]; });
+        assert.deepEqual([v.dev, st.screen, st.on, v.layers], [on, s, on, 1]);
+        assert.ok(hero && hero[0] > 20 && hero[1] > 20 && hero[2] >= hero[0] - 1 && hero[3] >= hero[1] - 1, `${s} on ${on}: the picture doesn't fill its place, ${hero}`);
+      }
+    };
+    await Promise.all([['post', 'story'], ['grid', 'reel'], ['home']].map(async (l) => { for (const s of l) await go(s); }));
+  },
+
+  async 'many things at once end where they should'({ open }) {
+    const p = await open(TOOL, WIDE);
+    const end = await p.evaluate(async () => {
+      let seed = 7;
+      const any = (l) => l[(seed = (seed * 16807) % 2147483647) % l.length], press = (key) => dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })), all = [];
+      for (let i = 0; i < 90; i++) {
+        const k = any(['ArrowRight', 'ArrowLeft', 'c', 'b', ' ', 'f', 'i', 'd', 'm', '1', '2', '3', '4', '5', 'device']);
+        all.push(k);
+        if (k === 'device') any([...document.querySelectorAll('.devices button')]).click(); else document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+        await new Promise((r) => setTimeout(r, any([0, 15, 40, 90, 200])));
+      }
+      await rest(1400);
+      const st = unposted.state, on = lies(), a = unposted.views.find((v) => !v.root.hidden && v.side === (st.side === 'both' ? 'a' : st.side));
+      return { all, bad: __bad, st: structuredClone(st), on, face: a.face.id, layers: document.querySelectorAll('.layer').length, look: getComputedStyle(a.flight).transform, seen: getComputedStyle(a.layer.el).opacity, title: document.getElementById('name').textContent, name: unposted.list.designs.find((d) => d.id === st[st.side === 'both' ? 'a' : st.side]).name };
+    });
+    assert.deepEqual(end.bad, []);
+    assert.equal(end.on.length, end.st.side === 'both' ? 2 : 1, end.all.join(' '));
+    assert.equal(end.layers, end.on.length + (end.st.side === 'both' ? 0 : 0) + (await p.evaluate(() => unposted.views.filter((v) => v.root.hidden).reduce((n, v) => n + v.layers.length, 0))));
+    assert.equal(end.title, end.name);
+    for (const v of end.on) assert.ok(v.r <= v.W + 1 && v.b <= v.H + 1 && v.x >= -1 && v.y >= -1, JSON.stringify(v));
+    // the same address opened cold is the same page
+    const q = await open((await p.evaluate(() => location.href)), WIDE);
+    const same = (o) => JSON.stringify(o.map((v) => [v.dev, Math.round(v.x), Math.round(v.y), Math.round(v.r), Math.round(v.b)]));
+    assert.equal(same(await q.evaluate(() => lies())), same(end.on));
+  },
+
+  async 'two against each other, by touch on a phone'({ open }) {
+    const p = await open(TOOL, PHONE);
+    await p.click('#compare');
+    assert.deepEqual([(await state(p)).b, (await state(p)).side], ['seven', 'a']);
+    await p.evaluate(() => rest());
+    await p.tap('#stage', { position: { x: 200, y: 200 } });
+    assert.equal((await state(p)).side, 'b');
+    await p.tap('#ab [data-side="both"]');
+    await p.evaluate(() => rest());
+    assert.equal((await p.evaluate(() => lies())).length, 2);
+    await p.tap('#compare');
+    await p.evaluate(() => rest(1400));
+    assert.deepEqual([(await state(p)).b, (await p.evaluate(() => lies())).length], ['', 1]);
+  },
+
+  async 'pushed aside, the next one comes; pushed a little, it stays'({ open }) {
+    const p = await open(TOOL, PHONE), push = (by, ms = 200) => p.evaluate(async ([by, ms]) => {
+      const at = (type, x) => (type === 'pointerdown' ? document.elementFromPoint(200, 300) : document.getElementById('stage')).dispatchEvent(new PointerEvent(type, { pointerId: 5, isPrimary: true, bubbles: true, cancelable: true, clientX: x, clientY: 300, button: type === 'pointermove' ? -1 : 0, pointerType: 'touch' }));
+      at('pointerdown', 200);
+      for (let i = 1; i <= 10; i++) { at('pointermove', 200 + (by * i) / 10); await new Promise((r) => setTimeout(r, ms / 10)); }
+      await new Promise((r) => setTimeout(r, 90));
+      at('pointermove', 200 + by);
+      at('pointerup', 200 + by);
+      await rest(1200);
+    }, [by, ms]);
+    await push(-190);
+    assert.equal((await state(p)).a, 'seven');
+    await push(-50, 400);
+    assert.equal((await state(p)).a, 'seven');
+    await push(190);
+    assert.equal((await state(p)).a, 'tide');
+    assert.equal(await p.evaluate(() => unposted.views[0].face.id.includes('tide-post')), true);
+  },
+
+  async 'the settings on a phone leave the device in sight, and go when pushed down'({ open }) {
+    const p = await open(TOOL, PHONE);
+    await p.tap('#open');
+    await wait(600);
+    const [d, top] = await p.evaluate(() => [lies()[0], document.getElementById('panel').getBoundingClientRect().top - document.getElementById('stage').getBoundingClientRect().top]);
+    assert.ok(d.b <= top + 30 && d.b - d.y > 150, `${JSON.stringify(d)} with the sheet at ${top}`);
+    await p.tap('.devices [data-v="tablet"]');
+    await p.evaluate(() => rest());
+    assert.equal((await p.evaluate(() => lies()))[0].dev, 'tablet');
+    await p.evaluate(async () => { const e = document.getElementById('grip'), r = e.getBoundingClientRect(), at = (t, y) => e.dispatchEvent(new PointerEvent(t, { pointerId: 1, isPrimary: true, bubbles: true, clientX: 100, clientY: y })); e.setPointerCapture = () => {}; at('pointerdown', r.top + 10); for (let i = 1; i < 9; i++) { at('pointermove', r.top + 10 + i * 20); await new Promise((f) => setTimeout(f, 16)); } at('pointerup', r.top + 170); });
+    await wait(500);
+    assert.equal(await p.evaluate(() => document.getElementById('panel').classList.contains('up')), false);
+  },
+
+  async 'a middling window folds its settings away'({ open }) {
+    const p = await open(`${TOOL}#a=tide&on=duo-open`, { viewport: { width: 951, height: 560 } }), wide = (await p.evaluate(() => lies()))[0];
+    assert.equal(await p.evaluate(() => getComputedStyle(document.getElementById('panel')).visibility), 'hidden');
+    await p.click('#open');
+    await wait(700);
+    await p.evaluate(() => rest());
+    const less = (await p.evaluate(() => lies()))[0], marks = await p.evaluate(() => ['.at-line', '#screens .on'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().left)));
+    assert.ok(less.r - less.x < wide.r - wide.x - 60, 'it makes room');
+    assert.equal(marks[0], marks[1], 'the line stands under the screen that is shown');
+    await p.click('#shut');
+    await wait(700);
+    await p.evaluate(() => rest());
+    assert.ok(Math.abs((await p.evaluate(() => lies()))[0].r - wide.r) < 2);
+  },
+
+  async 'a bleed under the slider, in the address, and saved as a file'({ open }) {
+    const p = await open(TOOL, { ...WIDE, acceptDownloads: true });
+    await p.evaluate(() => { const i = document.querySelector('[data-act="room"]'); i.value = 12; i.dispatchEvent(new Event('input', { bubbles: true })); });
+    await p.evaluate(() => { document.querySelector('[data-act="how"][data-v="mirror"]').click(); });
+    await p.evaluate(() => rest());
+    assert.match(await p.evaluate(() => location.hash), /bleed=tide\/post:12:mirror/);
+    assert.equal(await p.evaluate(() => document.querySelector('#a .flight .media').tagName), 'CANVAS');
+    const [d] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => document.querySelector('[data-act="save"]').click())]);
+    assert.equal(d.suggestedFilename(), 'tide-post-bleed12.png');
+    assert.deepEqual(png(await d.path()).slice(0, 2), [1080, 1350]);
+  },
+
+  async 'a view saved as a picture has everything in it'({ open }) {
+    const p = await open(`${TOOL}#a=tide&s=home`, { ...WIDE, acceptDownloads: true }), shoot = async () => { const [d] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => document.querySelector('[data-act="snap"]').click())]); return d; };
+    const d = await shoot(), [w, h] = png(await d.path());
+    assert.equal(d.suggestedFilename(), 'tide-home-iphone.png');
+    assert.ok(w > 1300 && h > 2700, `${w} × ${h}`);
+    // what is in it, against what is on the page: the loaf's orange in the middle of the post, the page's white, the black body, and nothing in the corner
+    const of = await p.evaluate(async (b64) => {
+      const i = new Image();
+      i.src = `data:image/png;base64,${b64}`;
+      await i.decode();
+      const c = document.createElement('canvas'), g = c.getContext('2d'), v = unposted.views[0], a = v.body.at, hero = v.flight.getBoundingClientRect(), s = document.getElementById('stage').getBoundingClientRect(), k = i.width / (a.w + a.left + a.right + 80 * (a.w / v.layer.w)), pad = 40 * (a.w / v.layer.w);
+      [c.width, c.height] = [i.width, i.height];
+      g.drawImage(i, 0, 0);
+      const at = (x, y) => [...g.getImageData(Math.round((x - a.x + a.left + pad) * k), Math.round((y - a.y + a.top + pad) * k), 1, 1).data];
+      return { corner: at(a.x - a.left - pad + 1, a.y - a.top - pad + 1), loaf: at(hero.left - s.left + hero.width * 0.5, hero.top - s.top + hero.height * 0.55), body: at(a.x - a.left / 2, a.y + a.h / 2), page: at(a.x + a.w * 0.5, hero.top - s.top - 6 * (a.w / v.layer.w)) };
+    }, readFileSync(await d.path()).toString('base64'));
+    assert.equal(of.corner[3], 0, 'clear around it');
+    assert.ok(of.loaf[0] > 200 && of.loaf[1] > 120 && of.loaf[2] < 120, `the picture: ${of.loaf}`);
+    assert.ok(of.body[0] < 40 && of.body[3] === 255, `the body: ${of.body}`);
+    assert.ok(of.page[0] > 240 && of.page[2] > 240, `Instagram’s own ground: ${of.page}`);
+    await p.evaluate(() => { document.querySelector('[data-act="ground"][data-v="black"]').click(); unposted.set({ b: 'seven', side: 'both', on: 'tablet' }); });
+    await p.evaluate(() => rest());
+    assert.equal((await shoot()).suggestedFilename(), 'tide-seven-home-tablet.png');
+  },
+
+  async 'what gets covered is found, and shown where it is'({ open }) {
+    const p = await open(TOOL, PHONE);
+    await p.waitForFunction(() => !document.getElementById('chip').hidden, null, { timeout: 8000 });
+    const n = await p.evaluate(() => unposted.finds.get('tide').length);
+    assert.ok(n >= 1);
+    await p.tap('#open');
+    await wait(500);
+    await p.evaluate(() => { document.querySelector('[data-act="find"]').click(); });
+    await p.evaluate(() => rest());
+    assert.equal((await state(p)).marks, true);
+    assert.ok(await p.evaluate(() => document.querySelectorAll('#a .marks .bad').length > 0));
+  },
+
+  async 'one to swipe through keeps its place'({ open, engine }) {
+    const p = await open(`${TOOL}#a=three`, PHONE);
+    await p.evaluate(async () => { const s = document.querySelector('#a .swipe'); s.style.scrollBehavior = 'auto'; s.scrollLeft = s.clientWidth; s.dispatchEvent(new Event('scroll')); await rest(); });
+    const on = () => p.evaluate(() => { const s = document.querySelector('#a .swipe'); return [Math.round(s.scrollLeft / s.clientWidth), s.children.length]; });
+    assert.deepEqual(await on(), [1, 3]);
+    await p.evaluate(() => { unposted.set({ on: 'android' }); return rest(); });
+    assert.deepEqual(await on(), [1, 3], engine);
+  },
+
+  async 'without GSAP, and for who wants less movement, every change is a plain one'({ open }) {
+    for (const how of [{ gone: true }, { reducedMotion: 'reduce' }]) {
+      const p = await open(TOOL, { ...WIDE, ...how });
+      for (const js of ["unposted.set({ screen: 'story' })", "unposted.set({ on: 'duo-open' })", "unposted.set({ b: 'seven', side: 'both' })", "unposted.set({ dark: true })", "unposted.set({ b: '', side: 'a', a: 'three', screen: 'home' })"]) {
+        await p.evaluate(js);
+        const [v] = await p.evaluate(() => lies());
+        assert.ok(v.layers === 1 && v.r <= v.W + 1 && v.b <= v.H + 1, `${js}: ${JSON.stringify(v)}`);
+        assert.equal(await p.evaluate(() => unposted.views.some((v) => v.body.going || v.pixels.on)), false);
+      }
+      assert.equal((await p.evaluate(() => lies())).length, 1);
+    }
+  },
+
+  async 'a film plays, and goes on through a change of device'({ open, plays }) {
+    if (!plays) return 'this one has no H.264';
+    const p = await open(`${TOOL}#a=waves&s=reel`, PHONE), at = () => p.evaluate(() => { const v = document.querySelector('#a flick-video').shadowRoot.querySelector('video'); return [v.currentTime, v.paused, (window.__v ??= v) === v]; });
+    await p.waitForFunction(() => document.querySelector('#a flick-video')?.shadowRoot?.querySelector('video')?.currentTime > 0.2, null, { timeout: 12000 });
+    const [a] = await at();
+    await p.evaluate(() => { unposted.set({ on: 'android' }); });
+    await wait(700);
+    const [b, paused, same] = await at();
+    assert.ok(same && !paused && b !== a, `${a} → ${b}, ${paused ? 'paused' : 'going'}, ${same ? 'the same' : 'another one'}`);
+  },
+
+  async 'a visitor’s own pictures: in, named, kept, one to swipe, out again; and nothing is sent'({ open, ctx }) {
+    const p = await open(SITE, { ...PHONE, acceptDownloads: true }), asked = [], said = () => p.evaluate(() => unposted.list.designs.map((d) => [d.name, ...['post', 'story', 'reel'].filter((k) => d[k]).map((k) => `${k} ${d[k].files.length}`)]));
+    assert.equal(await p.evaluate(() => unposted.list.demo), true);
+    const files = ['tide-post.png', 'seven-post.png', 'tide-story.png'].map((f, i) => ({ name: ['menu-post.png', 'IMG_2041.PNG', 'menu-story.png'][i], mimeType: 'image/png', buffer: readFileSync(join(BAKERY, f)) }));
+    p.on('request', (q) => { if (!/^(blob|data):|\/icon\.svg$/.test(q.url())) asked.push(`${q.method()} ${q.url()}`); });
+    const [choose] = await Promise.all([p.waitForEvent('filechooser'), p.tap('.thumb.mine')]);
+    await choose.setFiles([...files, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('no picture') }]);
+    await p.waitForFunction(() => unposted.list.yours, null, { timeout: 8000 });
+    await p.evaluate(() => rest());
+    assert.deepEqual(await said(), [['Menu', 'post 1', 'story 1'], ['Picture 2', 'post 1']]);
+    assert.match(await p.textContent('#toast'), /notes\.txt/);
+    await p.tap('#open');
+    await wait(500);
+    await p.fill('[data-said="name"]', 'The new menu');
+    await p.fill('[data-said="caption"]', 'From Friday.');
+    await p.fill('[data-said="account"]', 'my.cafe');
+    assert.match(await p.textContent('#a .layer'), /my\.cafe[\s\S]*From Friday\./);
+    await wait(300);
+    assert.deepEqual(asked, [], 'nothing was asked for or sent while they went in');
+    await p.reload();
+    await ready(p);
+    assert.deepEqual((await said()).map(([n]) => n), ['The new menu', 'Picture 2']);
+    assert.match(await p.textContent('#a .layer'), /my\.cafe[\s\S]*From Friday\./);
+    await p.evaluate(() => document.querySelector('[data-act="swipe"]').click());
+    await p.waitForFunction(() => unposted.list.designs.some((d) => d.post?.files.length === 2));
+    await p.evaluate(() => document.querySelector('[data-act="swipe"]').click());
+    await p.waitForFunction(() => unposted.list.designs.every((d) => (d.post?.files.length ?? 0) < 2));
+    await p.evaluate(() => document.querySelector('[data-act="remove"]').click());
+    await p.waitForFunction(() => unposted.list.designs.length === 1);
+    await p.evaluate(() => document.querySelector('[data-act="clear"]').click());
+    await p.waitForFunction(() => unposted.list.demo);
+    await p.evaluate(() => rest());
+    assert.deepEqual((await state(p)).a, 'tide');
+    assert.ok(asked.every((x) => x.startsWith(`GET ${SITE}`)), `only the page's own files: ${asked}`);
+    void ctx;
+  },
+};
+
+/* ---- Run ---- */
+let wrong = 0;
+await Promise.all(engines.map(async (engine) => {
+  let b, plays = engine !== 'firefox';
+  if (engine === 'chromium') b = await pw.chromium.launch({ channel: 'chrome' }).catch(() => { plays = false; return pw.chromium.launch(); });
+  else b = await pw[engine].launch();
+  const jobs = Object.entries(CHECKS).filter(([n]) => !only.length || only.some((w) => n.startsWith(w)));
+  await Promise.all([1, 2, 3].map(async () => {
+    for (let j; (j = jobs.shift()); ) {
+      const [name, fn] = j, all = [], bad = [], t = performance.now();
+      const open = async (url, { gone, ...o } = {}) => {
+        const c = await b.newContext(engine === 'firefox' ? { ...o, isMobile: undefined } : o), p = await c.newPage();
+        all.push(c);
+        p.setDefaultTimeout(8000);
+        if (gone) await p.route('**/gsap.js', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
+        p.on('pageerror', (e) => bad.push(String(e)));
+        p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/preload|Range|favicon|autoplay|willReadFrequently/i.test(m.text())) bad.push(m.text()); });
+        await p.addInitScript(IN);
+        await p.goto(url);
+        await ready(p);
+        return p;
+      };
+      try {
+        const note = await fn({ open, engine, plays });
+        assert.deepEqual(bad, []);
+        console.log(`ok    ${engine}: ${name}${note ? ` (${note})` : ''}, ${((performance.now() - t) / 1000).toFixed(1)} s`);
+      } catch (e) { wrong++; console.log(`WRONG ${engine}: ${name}\n      ${String(e.message ?? e).split('\n').slice(0, 14).join('\n      ')}${bad.length ? `\n      ${bad.join('\n      ')}` : ''}`); }
+      for (const c of all) await c.close().catch(() => {});
+    }
+  }));
+  await b.close();
+}));
+tool.close();
+web.close();
+web.closeAllConnections?.();
+rmSync(site, { recursive: true, force: true });
+console.log(wrong ? `${wrong} wrong` : 'All of it is right');
+process.exit(wrong ? 1 : 0);

@@ -6,11 +6,22 @@
   "author": "Ahmed Ragheb Khalaf (https://pxlshpr.app)",
   "private": true,
   "type": "module",
-  "bin": { "unposted": "bin/unposted.mjs" },
+  "bin": {
+    "unposted": "bin/unposted.mjs"
+  },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
     "gsap": "^3.15.0"
+  },
+  "scripts": {
+    "start": "node bin/unposted.mjs examples/bakery",
+    "test": "node --test test/*.test.mjs",
+    "test:page": "node test/page.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "playwright-core": "^1.66.0"
   }
 }
