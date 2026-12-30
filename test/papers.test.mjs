@@ -30,7 +30,7 @@ test('every device, screen and word of an address', () => {
     for (const k of ['a', 'b', 'v', 's', 'on', 't', 'frame=0', 'insta=0', 'marks=1', 'bleed']) assert.ok(new RegExp(`\`${k}[\`=]|\`${k}\``).test(s), `${name} says nothing of ${k}`);
   }
   for (const d of DEVICES) assert.ok(REFERENCE.includes(`| ${d.w} x ${d.h} |`), `the size of ${d.id}`);
-  const designs = ['tide', 'seven', 'three', 'loop', 'bib'].map((id) => ({ id }));
+  const designs = ['tide', 'seven', 'three', 'low-tide'].map((id) => ({ id }));
   for (const [f, s] of [...PAPERS.map((f) => [f, text(f)]), ['the page', PAGE], ['the help', HELP]])
     for (const [, v] of s.matchAll(/(?:--view "|8540\/#|`#|"#)([a-z]+=[^"`\s]+)["`\s]/g)) { assert.doesNotThrow(() => viewed(v, designs), `${f}: ${v}`); const s = parse(v); for (const k of new URLSearchParams(v).keys()) assert.ok(['a', 'b', 'frame', 'insta'].includes(k) || new RegExp(`[#&]${k}=`).test(format(s)) || v.includes('on=iphone&') || v.endsWith('on=iphone'), `${f}: ${k} in ${v} says nothing`); }
 });

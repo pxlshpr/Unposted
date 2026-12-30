@@ -32,7 +32,9 @@ They are on a phone, or at another computer in the same network: add `--share`, 
 - Left out: names that begin with `avatar`, `profile`, `icon`, `logo`, `favicon`, `cover` or `thumb`, names that begin with `.` or `_`, and what is narrower than 200 pixels.
 - Pictures: png, jpg, webp, gif, avif, svg. Films: mp4, mov, m4v, webm; MP4 with H.264 plays everywhere.
 
-A design's id is its name in small letters with - for everything else: "Low tide" is `low-tide`. Links use ids.
+A design's id is its name in small letters with - for everything else: "Low tide" is `low-tide`. With an `unposted.json` it is the `id` that stands there. Links use ids, and every command prints each design with its own, as `#a=low-tide`.
+
+A HEIC from an iPhone isn't shown by most browsers: save it as JPG or PNG. The command names what it had to leave out.
 
 ## unposted.json
 

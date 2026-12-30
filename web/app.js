@@ -38,6 +38,14 @@ function where() {
   return device(S.on);
 }
 
+/** An address may name a design that isn't there: then it is the first one, and that is said, or somebody looks at the wrong post and doesn't know. */
+function known(aloud) {
+  const { a, b } = S;
+  if (!find(a)) S.a = L.designs[0]?.id ?? '';
+  if (b && !find(b)) { S.b = ''; S.side = 'a'; }
+  if (aloud && ((a && a !== S.a) || b !== S.b)) say(`There is no design “${a && a !== S.a ? a : b}” here${a && a !== S.a ? `. This is “${find(S.a).name}”` : ' to compare with'}`);
+}
+
 async function load() {
   const l = await P.list();
   if (l.error) return say(l.error);
@@ -51,8 +59,7 @@ async function load() {
     if (!S.picks.length) S.picks = kept?.picks ?? L.picks ?? [];
     if (!has('post') && S.screen === 'home') S.screen = has('reel') ? 'reel' : 'story';
   }
-  if (!find(S.a)) S.a = L.designs[0]?.id ?? '';
-  if (S.b && !find(S.b)) { S.b = ''; S.side = 'a'; }
+  known(begins);
   S.picks = S.picks.filter(find);
   document.title = `${L.title} · Unposted`;
   finds.clear();
@@ -118,6 +125,7 @@ function draw(how = {}) {
   $('back').hidden = !full;
   $('empty').hidden = !!L.designs.length;
   document.body.classList.toggle('vacant', !L.designs.length);
+  document.body.classList.toggle('unseen', L.checks === false);
   if (!L.designs.length) $('empty').innerHTML = `${crew('#D5CAEE', false)}<b>Nothing here yet</b><span>Put a post (4:5) or a story (9:16) into the folder, a picture or a film, and it shows by itself.</span>`;
   bars();
   if (how.ship) how = { ...how, ship: shipAt() };
@@ -593,7 +601,7 @@ addEventListener('keydown', (e) => {
   else return;
   e.preventDefault();
 });
-addEventListener('hashchange', () => { S = parse(location.hash); if (!find(S.a)) S.a = L.designs[0]?.id ?? ''; if (S.b && !find(S.b)) S.b = ''; draw(); panel(); });
+addEventListener('hashchange', () => { S = parse(location.hash); known(L.designs.length > 0); draw(); panel(); });
 let size = '', wide = 0;
 new ResizeObserver(() => {
   const s = `${innerWidth}x${innerHeight}`, turned = size !== s;

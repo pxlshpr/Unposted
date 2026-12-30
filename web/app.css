@@ -126,7 +126,9 @@ body.full .ab { position: fixed; z-index: 9; left: 12px; right: 68px; bottom: ca
   body { display: grid; grid-template: "list top panel" auto "list ab panel" auto "list stage panel" 1fr "list screens panel" auto / 250px minmax(0, 1fr) 336px; }
   body::before, body::after { content: ""; position: fixed; z-index: 2; top: 0; bottom: 0; left: 249px; width: 36px; background: var(--panel); image-rendering: pixelated; pointer-events: none; -webkit-mask: var(--side) 0 0 / 36px 24px repeat-y; mask: var(--side) 0 0 / 36px 24px repeat-y; }
   body::after { left: auto; right: 335px; transform: scaleX(-1); }
-  .top { z-index: 4; grid-area: top; padding: 14px 34px 8px 44px; min-height: 74px; }
+  .top { z-index: 4; grid-area: top; padding: 14px 34px 8px 44px; min-height: 96px; }                  /* with room for the line that says what gets covered, which comes later: the stage stays as it is */
+  .unseen .top { min-height: 74px; }
+  .names { align-self: flex-start; }
   .top .knob { width: 46px; }
   .names b { font-size: 34px; line-height: 32px; }
   .names small, #chip { font-size: 15px; line-height: 20px; }

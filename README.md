@@ -55,7 +55,7 @@ These two are for it, and for scripts. What gets covered, in words:
 
 ```console
 $ npx github:pxlshpr/Unposted ./posts --check
-Tide
+Tide   #a=tide
   Opened from a link   (--view "a=tide&s=post&on=iphone&marks=1")
     Lies on something in the picture: the heart
   Opened from a link, on a small iPhone   (--view "a=tide&s=post&on=iphone-small&marks=1")

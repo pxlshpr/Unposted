@@ -20,7 +20,7 @@ copyFileSync(join(here, '../web/ship.svg'), join(files, 'ship.svg'));
 mkdirSync(join(files, 'reel'));
 execFileSync('ffmpeg', ['-v', 'error', '-i', join(bakery, 'waves-reel.mp4'), '-frames:v', '120', '-q:v', '2', join(files, 'reel/%03d.jpg')]);      // the film in the film, as pictures
 
-const { root: _, ...list } = await read([bakery]), inputProps = { list, reel: { fps: 30, pics: readdirSync(join(files, 'reel')).sort().map((f) => `reel/${f}`) } };
+const { root: _, left: __, ...list } = await read([bakery]), inputProps = { list, reel: { fps: 30, pics: readdirSync(join(files, 'reel')).sort().map((f) => `reel/${f}`) } };
 const same = { inputProps, browserExecutable: process.env.CHROME || null, chromiumOptions: { gl: 'angle' }, logLevel: 'error' };
 const serveUrl = await bundle({ entryPoint: join(here, 'index.jsx'), publicDir: files, outDir: join(work, 'site'), onProgress: () => {} });
 const composition = await selectComposition({ serveUrl, id: 'film', ...same }), fps = composition.fps, scale = Number(o.scale), started = Date.now();

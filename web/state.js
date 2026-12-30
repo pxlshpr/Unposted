@@ -7,7 +7,7 @@ export const FRESH = { a: '', b: '', side: 'a', screen: 'home', on: 'iphone', da
 
 const yes = (v, d) => (v == null ? d : v !== '0');
 
-/** "#a=loop&b=bib&v=both&s=post&on=duo&t=dark&frame=0&insta=0&marks=1&bleed=loop/post:8:edge:50:50:9_16&picks=loop,bib" → the state. */
+/** "#a=tide&b=seven&v=both&s=post&on=duo&t=dark&frame=0&insta=0&marks=1&bleed=tide/post:8:edge:50:50:9_16&picks=tide,seven" → the state. */
 export function parse(hash) {
   const q = new URLSearchParams(hash.replace(/^#/, '')), s = structuredClone(FRESH);
   s.a = q.get('a') ?? '';

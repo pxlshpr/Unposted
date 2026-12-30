@@ -48,7 +48,7 @@ for (const f of ['about.js', 'about.css']) writeFileSync(join(parts, f), text(jo
 const js = script('app.js', 'tool'), aboutJs = script('about.js', 'about'), aboutCss = styles(['look.css', 'instagram.css', 'devices.css', 'about.css'], 'about'), css = styles(['look.css', 'app.css', 'instagram.css', 'devices.css'], 'tool');
 
 /* ---- The bakery: its pictures in a lighter format where there is a tool for it ---- */
-const bakery = join(here, '../examples/bakery'), { root: _, ...list } = await read([bakery]);
+const bakery = join(here, '../examples/bakery'), { root: _, left: __, ...list } = await read([bakery]);
 const lighter = (f) => {
   mkdirSync(join(out, 'demo'), { recursive: true });
   const to = f.replace(/\.png$/, '.webp');
@@ -79,6 +79,7 @@ if (filmed) about = about.replaceAll(/<!--\/?FILM-->\n?/g, ''); else about = swa
 about = swap(about, '<title>Unposted</title>', `<title>${ABOUT.title}</title>\n${head('/about', ABOUT)}`);
 if (!hidden) about = swap(about, '<meta name="robots" content="noindex">\n', '');
 about = swap(about, '<script src="gsap.js" defer></script>', `${within(list)}<script src="gsap.js" defer></script>`);
+about = about.replace(/demo\/([\w-]+)\.webp/g, (all, n) => (done.has(`${n}.png`) ? `demo/${done.get(`${n}.png`)}` : all));                     // where there is no cwebp they stayed what they were
 put('about.html', swap(swap(about, 'href="about.css"', `href="${aboutCss}"`), 'src="about.js"', `src="${aboutJs}"`));
 for (const f of ['phone.webp', 'yours.webp']) put(f === 'yours.webp' ? 'demo/yours.webp' : f, readFileSync(join(here, f)));
 for (const d of [web, here]) for (const f of readdirSync(join(d, 'fonts'))) put(`fonts/${f}`, readFileSync(join(d, 'fonts', f)));

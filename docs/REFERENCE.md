@@ -54,7 +54,7 @@ It is read four folders deep. A picture is a `.png`, `.jpg`, `.jpeg`, `.webp`, `
 | `loaf-1.png`, `loaf-2.png` | "Loaf 1" and "Loaf 2", two designs: a number without a kind is a part of the name |
 | `tide-post-v2.png`, `tide-post-v3.png` | "Tide", and only the third version |
 
-**What is left out.** Names that begin with `.` or `_`, or with the word `avatar`, `profile`, `icon`, `logo`, `favicon`, `cover` or `thumb`; `node_modules`; whatever is narrower than 200 pixels; and pictures and pages that Unposted has made itself.
+**What is left out** on purpose: names that begin with `.` or `_`, or with the word `avatar`, `profile`, `icon`, `logo`, `favicon`, `cover` or `thumb`; `node_modules`; whatever is narrower than 200 pixels; and pictures and pages that Unposted has made itself. What can't be shown is named when the command starts, and why: a broken file, or one of a kind that not every browser shows (HEIC, TIFF, DNG; AVI, MKV).
 
 **What else it reads:**
 
@@ -62,7 +62,7 @@ It is read four folders deep. A picture is a `.png`, `.jpg`, `.jpeg`, `.webp`, `
 - `caption.txt`: the words under every post. In a design's own folder: under that one
 - `tide.txt`: the words under the design whose id is `tide`
 
-A design's **id** is its name in small letters, with `-` for whatever is no letter and no number: "Low tide" is `low-tide`. The address and `unposted.json` go by ids.
+A design's **id** is its name in small letters, with `-` for whatever is no letter and no number: "Low tide" is `low-tide`. With an `unposted.json` it is the `id` that stands there. The address goes by ids, and the command prints each design with its own.
 
 ## unposted.json
 

@@ -108,6 +108,16 @@ const CHECKS = {
     assert.deepEqual(await p.evaluate(() => [views()[0].dev.id, document.body.className.includes('full'), document.querySelector('#screens').getClientRects().length]), ['iphone', false, 1]);
   },
 
+  async 'an address that names a design that isn’t there says so'({ open }) {
+    const p = await open(`${TOOL}#a=three-loaves&s=story`, PHONE), said = () => p.evaluate(() => [document.getElementById('toast').classList.contains('up'), document.getElementById('toast').textContent, unposted.state.a, unposted.state.b]);
+    assert.deepEqual(await said(), [true, 'There is no design “three-loaves” here. This is “Low tide”', 'tide', '']);
+    await p.evaluate(() => { location.hash = '#a=seven&b=eight&v=both'; });
+    await p.waitForFunction(() => document.getElementById('toast').textContent.includes('eight'));
+    assert.deepEqual(await said(), [true, 'There is no design “eight” here to compare with', 'seven', '']);
+    const q = await open(`${TOOL}#a=seven&b=tide`, PHONE);
+    assert.deepEqual(await q.evaluate(() => document.getElementById('toast').textContent), '');
+  },
+
   async 'a folder with nothing in it yet, and then the first post'({ open }) {
     const dir = mkdtempSync(join(tmpdir(), 'unposted-empty-')), none = await serve({ where: [dir] });
     try {
@@ -469,6 +479,7 @@ await Promise.all(engines.map(async (engine) => {
         if (gone) await p.route('**/gsap.js', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
         if (slow) await p.route(slow, async (r) => { await wait(1300); await r.continue().catch(() => {}); });
         p.on('pageerror', (e) => bad.push(String(e)));
+        p.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('favicon')) bad.push(`${r.status()} ${r.url()}`); });       // not every engine says so by itself
         p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/preload|Range|favicon|autoplay|willReadFrequently|NetworkError when attempting/i.test(m.text())) bad.push(m.text()); });
         await p.addInitScript(IN);
         await p.goto(url);

@@ -45,16 +45,16 @@ test('the pictures themselves, and one that lies among the posts is no post', as
   assert.ok(wide(two)[0] > wide(two)[1], 'two of them, side by side');
   assert.equal(three.readUInt16BE(0), 0xffd8);
   assert.deepEqual(wide(card), [1200, 630]);
-  for (const [n, b] of [['mine.png', one], ['mine.jpg', three]]) { writeFileSync(join(posts, n), b); assert.equal(await size(join(posts, n)), null); }
+  for (const [n, b] of [['mine.png', one], ['mine.jpg', three]]) { writeFileSync(join(posts, n), b); assert.deepEqual(await size(join(posts, n)), { own: true }); }
   mkdirSync(join(posts, 'shots'));
   writeFileSync(join(posts, 'shots/tide.png'), one);
   rmSync(join(posts, 'unposted.json'));
   assert.deepEqual((await read([posts])).designs.map((d) => d.id), ['seven', 'three-loaves', 'tide', 'waves']);
   cpSync(join(BAKERY, 'unposted.json'), join(posts, 'unposted.json'));
   const words = (await says(() => main([posts, '--check']))).join('\n');
-  assert.match(words, /Seven sharp\n  Opened from a link   \(--view "a=seven&s=post&on=iphone&marks=1"\)\n    White on something bright, so it can’t be seen: the heart/);
+  assert.match(words, /Seven sharp   #a=seven\n  Opened from a link   \(--view "a=seven&s=post&on=iphone&marks=1"\)\n    White on something bright, so it can’t be seen: the heart/);
   assert.match(words, /cuts into something on the right/);
-  assert.match(words, /Waves: a film/);
+  assert.match(words, /Waves   #a=waves\n  A film/);
   const out = await says(() => main([posts, '--picture', join(top, 'new/folder/tide.png'), '--view', 'a=tide&s=grid']));
   assert.deepEqual(out, [join(top, 'new/folder/tide.png')]);
   assert.equal(readFileSync(out[0]).toString('latin1', 1, 4), 'PNG');

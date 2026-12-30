@@ -1,11 +1,13 @@
 // What a folder says, and what its unposted.json adds to it.
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { main } from '../lib/main.mjs';
 import { read } from '../lib/read.mjs';
+import { signed } from '../lib/size.mjs';
 
 const BAKERY = fileURLToPath(new URL('../examples/bakery', import.meta.url));
 let top;
@@ -58,6 +60,23 @@ test('what is wrong in it is said in words', async () => {
   }
   writeFileSync(join(top, 'unposted.json'), '{ "title": ');
   await assert.rejects(read([top]), /unposted\.json can't be read/);
+});
+
+test('what was meant to be shown and can’t be is told, and what is left out on purpose isn’t', async () => {
+  put('tide-post.png');
+  for (const f of ['IMG_4021.HEIC', 'more/scan.tiff', 'broken.png', 'old.avi', '.hidden.heic', 'avatar.heic', 'cover.png', 'menu.pdf', 'notes.txt', 'design.psd', '_old/x.heic']) { mkdirSync(join(top, f, '..'), { recursive: true }); writeFileSync(join(top, f), 'x'.repeat(300)); }
+  writeFileSync(join(top, 'mine.png'), signed(readFileSync(join(BAKERY, 'tide-post.png'))));
+  const l = await read([top]);
+  assert.deepEqual(l.designs.map((d) => d.id), ['tide']);
+  assert.deepEqual(l.left.map((f) => `${f.name}: ${f.why}`), ['broken.png: can’t be read', 'IMG_4021.HEIC: save it as JPG or PNG', 'more/scan.tiff: save it as JPG or PNG', 'old.avi: save it as MP4']);
+  say({ designs: [{ id: 'tide' }] });
+  assert.deepEqual((await read([top])).left, []);
+  for (const [args, says] of [[['--check'], /There is nothing in .* to look at\nLeft out: a\.heic \(save it as JPG or PNG\)$/], [['--picture', 'x.png', '--view', 'a=tide'], /There is nothing in .* to make a picture of\nLeft out/]]) {
+    const dir = join(top, 'only');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'a.heic'), 'x');
+    await assert.rejects(main([dir, ...args]), says);
+  }
 });
 
 test('files by themselves, without their folder', async () => {
