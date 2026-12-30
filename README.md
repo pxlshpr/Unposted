@@ -16,6 +16,8 @@ A page opens with every post in that folder. Save a new version of one, and it i
 
 **[Try it in your browser](https://pxlshpr.app/unposted)** with pictures of your own, which stay on your device, or see [what it does](https://pxlshpr.app/unposted/about), with a film of half a minute.
 
+<a href="https://pxlshpr.app/unposted/about#film"><img src="docs/moves.webp" width="270" height="480" alt="A bakery's poster turns into the same post on an iPhone, an Android phone, a foldable that opens, and a desktop, one after the other"></a>
+
 ## Why
 
 A post looks right in the program it was made in. Then somebody opens it on a small phone, and the account's name lies across the address. The heart is white, on the one white corner. The grid cuts off the first letter. You are the last to find out, because it looked fine on yours.
