@@ -3,6 +3,7 @@
 .slot > :not(.screen) { pointer-events: none; }
 .slot > .screen { overflow: hidden; background: #000; isolation: isolate; contain: strict; }
 .slot > .beside { background: var(--well); }                                            /* the ground in its window, when it is looked at closely */
+.slot.air > .screen { background: none; }                                                /* a strip or a sheet lies on the page itself */
 .layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .slot > .shade { width: 200px; height: 200px; border-radius: 34px; transform-origin: 0 0; box-shadow: 0 9px 20px -6px rgba(0, 0, 0, .34), 0 3px 8px rgba(0, 0, 0, .12); }
 .slot > .hair { box-shadow: 0 0 0 1px rgba(128, 130, 136, .3); }

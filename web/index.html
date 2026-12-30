@@ -29,7 +29,10 @@
   <button data-side="a"><i>A</i><span id="nameA" dir="auto"></span></button>
   <button data-side="b"><i>B</i><span id="nameB" dir="auto"></span></button>
   <button data-side="both"><span>Both</span></button>
+  <button id="joined" aria-label="Swipe both together" aria-pressed="true" hidden></button>
 </div>
+<button class="knob" id="fav" aria-label="Pick this one" aria-pressed="false" hidden></button>
+<div class="ab" id="by" role="group" aria-label="Which one" hidden><button data-n="-1" id="prev" aria-label="The one before"></button><b id="byname" dir="auto"></b><button data-n="1" id="next" aria-label="The next one"></button></div>
 
 <main id="stage">
   <div class="slot" id="a"></div>

@@ -4,7 +4,10 @@
 const less = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** Whether things move at the moment. */
-export const moves = () => !!window.gsap && !less.matches && document.visibilityState === 'visible';
+export const moves = () => !!window.gsap && !less.matches && document.visibilityState === 'visible' && !once;
+let once = false;
+/** Whatever this changes is there at once, all of it: for somebody who goes back and forth between two and wants to see nothing but what differs. */
+export function atOnce(go) { once = true; try { return go(); } finally { once = false; } }
 
 /** Something in so many seconds, by the same clock when there is one. Returns what calls it off. */
 export function later(seconds, go) {

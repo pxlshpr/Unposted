@@ -2,21 +2,24 @@
 // into it; and the one that is asked for by itself is the one that stays. Either way it can be looked at more closely, and two of them together.
 
 import { later, moves, Spring } from './move.js';
-import { inside, lens, read } from './near.js';
+import { inside, read } from './near.js';
+import { along, free, hold, index, put, step } from './slides.js';
 import { stand, View } from './view.js';
 
 const WHOLE = { z: 1, x: 0, y: 0 };
 
 export class Stage {
-  apart = false;
+  /** Whether there are two of them; whether each is swiped by itself then; and which one a finger was on last: the other one goes along with it. */
+  apart = false; loose = false; lead = null;
 
   /** a, b: two elements for the views. dress(view, side, state, how) puts a state's 'a' or 'b' into a view, and says what device that is (view.dev, view.framed). */
   constructor(a, b, dress) {
     this.one = new View(a);
     this.two = new View(b);
     this.dress = dress;
-    this.near = new Spring((n) => { for (const v of this.views) if (v.pane) v.lens.set(lens(v, n)); });           // how closely it is looked at (near.js)
+    this.near = new Spring((n) => { for (const v of this.views) if (v.pane) v.see(n); });                         // how closely it is looked at (near.js)
     this.near.set(WHOLE);
+    for (const v of this.views) v.moved = (v, rests) => this.#along(v, rests);
   }
 
   /** Both of them, the one that is looked at first. */
@@ -68,6 +71,19 @@ export class Stage {
     this.seen?.();
   }
 
+  /** Of two that are looked at together what is done to the one the other does too, to the point: as far along as that one is. */
+  #along(v, rests) {
+    const o = v === this.one ? this.two : this.one, a = v.swipe, b = o.swipe;
+    if (!this.apart || this.loose || !a || !b || v !== (this.lead ?? this.one) || a.meant != null || b.meant != null) return;
+    if (!rests) { if (!b.follows) hold(b); b.follows = true; return put(b, Math.min(along(a), b.many - 1) * step(b)); }
+    if (!b.follows) return;
+    b.follows = false;
+    o.face.at = index(b);
+    free(b);
+  }
+  /** A finger is on this one: from now on the other one goes along with it. */
+  leads(v) { const s = v.swipe; this.lead = v; if (s?.follows) { s.follows = false; free(s); } }
+
   /* ---- Looking closer ---- */
 
   /** Whether it is looked at more closely. `seen`, if it is given, is called whenever that changes, or where. */
@@ -76,13 +92,18 @@ export class Stage {
   /** near: { z, x, y }. how: { plain }: there at once, as under a finger. */
   look(near, how = {}) {
     const was = this.close;
-    if (how.plain || !moves()) this.near.set(near); else this.near.go(near, () => this.sharp());
+    if (how.plain || !moves()) this.near.set(near); else this.near.go(near, () => { if (near.z === 1) this.near.set(WHOLE); this.sharp(); });
     if (was !== this.close) this.seen?.();
   }
   /** It stays like this for now. */
   sharp() { for (const v of this.views) v.sharp(); }
-  /** All of it again. */
-  far() { if (this.near.to.z !== 1 || this.near.going) this.look(WHOLE); }
+  /** All of it again; a strip at the place where it has been pushed to. */
+  far() {
+    if (this.near.to.z === 1 && !this.near.going) return;
+    const [before, after] = this.one.more ?? [], s = this.one.swipe;
+    this.look({ ...WHOLE, x: before == null ? 0 : before - Math.min(before + after, s.scrollLeft) });
+    if (!moves()) this.near.set(WHOLE);
+  }
 
   /** It stands still where it is at this moment, and that is how it is looked at: { z, x, y }. v: the one that has a finger on it. */
   hold(v = this.one) {

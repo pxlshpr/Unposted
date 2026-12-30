@@ -25,6 +25,7 @@ A post looks right in the program it was made in. Then somebody opens it on a sm
 - **On any device.** Three sizes of iPhone, an Android phone, the iPhone Duo closed, open and upright, an iPad, a browser on a computer. Each at its own size, with its camera and its bars.
 - **In every place.** The feed, a post opened from a link, a story, a reel, the grid on the profile. Each cuts it, or covers it, in a way of its own.
 - **This one, or that one?** Two designs beside each other, or one after the other in the same place.
+- **Posts to swipe through.** One picture a swipe, as on Instagram, on your phone from edge to edge. See the whole strip as one long picture, or go from one strip to the other at the same slide, with nothing else moving.
 - **Not only posts.** A poster, a shirt or a flyer can stand beside the posts, as it is, on [a tab of its own](docs/REFERENCE.md#not-for-instagram).
 - **Closer.** Double-tap a spot, and it comes close enough to read; then one finger moves it about. Two designs come closer together, so you always compare the same corner.
 - **What gets covered.** It looks at the picture itself and says which of Instagram's buttons and words land on something, and which of them can't be seen.

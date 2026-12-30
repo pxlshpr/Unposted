@@ -21,12 +21,13 @@
 .pic { position: relative; }
 .pic:not([data-hero]) { overflow: hidden; }
 .tile > .media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-.flight { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.flight { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; isolation: isolate; }
 .flight.flies { inset: 0 auto auto 0; will-change: transform; }
-.flight .m { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.flight .m { position: absolute; z-index: 1; left: 0; top: 0; transform-origin: 0 0; }
+.flight .m.under { z-index: 0; opacity: .001; pointer-events: none; }                    /* the other one of two: drawn, so that it is there at once, and not to be seen */
 .flight .media { display: block; width: 100%; height: 100%; object-fit: cover; }
 .flight canvas.media { object-fit: fill; }
-.flight .px { position: absolute; inset: 0; width: 100%; height: 100%; }
+.flight .px { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; }
 .flight .none { display: grid; place-items: center; background: #8885; color: inherit; font-size: 15px; }
 [data-hero].flies { overflow: visible !important; }
 .tile.flies { z-index: 3; }
@@ -35,15 +36,41 @@
 /* While the screen changes its size a feed is as long as it takes: nothing on its way there is cut off at the foot of it. */
 .layer.on-its-way .scroll { bottom: -2400px; padding-bottom: 2400px; }
 .pic .badge { position: absolute; top: 14px; right: 14px; padding: 5px 10px; border-radius: 14px; background: rgba(12, 16, 20, .66); color: #fff; font: 500 12px/16px inherit; font-size: 12px; }
-.flight .swipe { width: 100%; height: 100%; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
+
+/* Several pictures to swipe through. It is the browser that scrolls, one of them at a time however hard it is thrown, and gives way at the ends; while something of ours moves it (.led) it doesn't snap. */
+.flight .swipe { position: relative; width: 100%; height: 100%; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
+.flight .swipe.led, .flight .swipe.as-strip { scroll-snap-type: none; }
 .flight .swipe::-webkit-scrollbar { display: none; }
-.flight .swipe > * { flex: 0 0 100%; scroll-snap-align: center; }
-.ig .dots { display: flex; gap: 4px; justify-content: center; height: 6px; margin: 12px 0 -14px; }
-.ig .dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--line); }
-.ig .dots i.on { background: #4a5df9; }
+.flight .swipe > * { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; }
+.ig .dots { display: flex; justify-content: center; height: 6px; margin: 12px 0 -14px; }
+.ig .dots > span { flex: none; display: flex; gap: 4px; }
+.ig .dots i { width: 6px; height: 6px; border-radius: 3px; color: var(--line); background: currentColor; }        /* an extension that darkens pages leaves the colour of words where it is, and not that of a ground */
+.ig .dots i.on { color: #4a5df9; }
+.ig .dots.inset, .ig .dots.below { position: absolute; left: 0; right: 0; margin: 0; pointer-events: none; }
+.ig .dots.inset { bottom: 14px; }
+.ig .dots.below { top: calc(100% + 10px); }
+.ig .dots.inset i, .ig .dots.below i { color: rgba(255, 255, 255, .42); }
+.ig .dots.inset i.on, .ig .dots.below i.on { color: #fff; }
 .ig .dots.own { position: absolute; left: 50%; bottom: 14px; margin: 0; padding: 6px 8px; height: auto; border-radius: 9px; background: rgba(0, 0, 0, .42); transform: translateX(-50%); pointer-events: none; }      /* of several pictures that stand by themselves: ours, and seen on any of them */
-.ig .dots.own i { background: rgba(255, 255, 255, .5); }
-.ig .dots.own i.on { background: #fff; }
+.ig .dots.own i { color: rgba(255, 255, 255, .5); }
+.ig .dots.own i.on { color: #fff; }
+.pic > .arrow { position: absolute; z-index: 3; top: 50%; width: 30px; height: 30px; margin: -15px 0 0; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .88); color: #0c1014; box-shadow: 0 1px 5px rgba(0, 0, 0, .18); visibility: hidden; cursor: pointer; }
+.pic > .arrow.l { left: 10px; }
+.pic > .arrow.r { right: 10px; }
+.ig.desktop .pic > .arrow { visibility: visible; }
+@media (hover: hover) { .pic:hover > .arrow { visibility: visible; } }
+
+/* All of them at once, which is ours and no screen of Instagram's: edge to edge as one long picture, or small beside each other. Under each its number, and a star to pick it by. */
+.air .ground { background: var(--page, transparent) !important; }
+.flight .swipe.as-sheet, .flight .swipe.open { overflow: visible; }
+.swipe > .nth, .swipe > .seam, .swipe > .end { display: none; }
+.as-strip > .nth, .as-sheet > .nth { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; color: var(--quiet); font: 620 20px/1 Handjet, sans-serif; font-variation-settings: 'ELSH' 2; }
+.nth svg { opacity: .7; }
+.nth svg:last-child, .nth.on svg:first-of-type { display: none; }
+.nth.now, .nth.on { color: var(--words); }
+.nth.on svg:last-child { display: block; opacity: 1; color: #FBBF24; filter: drop-shadow(0 1px 0 #1F1235) drop-shadow(0 -1px 0 #1F1235) drop-shadow(1px 0 0 #1F1235) drop-shadow(-1px 0 0 #1F1235); }
+.as-strip > .end { display: block; position: absolute; top: 0; width: 1px; height: 1px; }
+.cuts .as-strip > .seam { display: block; position: absolute; width: 2px; margin-left: -1px; background: repeating-linear-gradient(#fff 0 6px, #1F1235 6px 12px); }
 
 .cap .more { color: var(--soft); }
 
@@ -272,4 +299,4 @@
 .grid.tablet main { width: calc(100% - 180px); margin-top: 50px; }
 
 /* Nothing of Instagram's: the picture where it stands, on an empty ground. */
-.bare .ig > :not(.scroll):not(.pic):not(.stage):not(.row):not(.page):not(.ground), .bare .bar, .bare .tray, .bare .head, .bare .acts, .bare .cap, .bare .ago, .bare .over, .bare .reply, .bare .prof, .bare .kinds, .bare .badge, .bare .sticker, .bare .talk, .bare .next, .bare .dots, .bare .card:not(.ours) { visibility: hidden; }
+.bare .ig > :not(.scroll):not(.pic):not(.stage):not(.row):not(.page):not(.ground), .bare .bar, .bare .tray, .bare .head, .bare .acts, .bare .cap, .bare .ago, .bare .over, .bare .reply, .bare .prof, .bare .kinds, .bare .badge, .bare .pic > .arrow, .bare .sticker, .bare .talk, .bare .next, .bare .dots, .bare .card:not(.ours) { visibility: hidden; }

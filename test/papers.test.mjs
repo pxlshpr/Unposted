@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { HELP, OPTIONS, viewed } from '../lib/main.mjs';
+import { HELP, OPTIONS, viewed, WORDS } from '../lib/main.mjs';
 import { read } from '../lib/read.mjs';
 import { DEVICES } from '../web/devices.js';
 import { SCREENS } from '../web/instagram.js';
@@ -27,8 +27,9 @@ test('every option is in the help and in the reference, and none is made up', ()
 test('every device, screen and word of an address', () => {
   for (const [name, s] of [['the reference', REFERENCE], ['llms.txt', LLMS]]) {
     for (const x of [...DEVICES, ...SCREENS]) assert.ok(s.includes(`\`${x.id}\``), `${name} says nothing of ${x.id}`);
-    for (const k of ['a', 'b', 'v', 's', 'on', 't', 'frame=0', 'insta=0', 'marks=1', 'bleed']) assert.ok(new RegExp(`\`${k}[\`=]|\`${k}\``).test(s), `${name} says nothing of ${k}`);
+    for (const k of ['a', 'b', 'v', 'i', 's', 'on', 't', 'frame=0', 'insta=0', 'marks=1', 'full=1', 'bleed']) assert.ok(new RegExp(`\`${k}[\`=]|\`${k}\``).test(s), `${name} says nothing of ${k}`);
   }
+  for (const k of WORDS) assert.ok(new RegExp(`^\\| [^|]*\`${k}[\`=]`, 'm').test(REFERENCE), `the reference says nothing of ${k}`);
   for (const d of DEVICES) assert.ok(REFERENCE.includes(`| ${d.w} x ${d.h} |`), `the size of ${d.id}`);
   const designs = ['tide', 'seven', 'three', 'low-tide'].map((id) => ({ id }));
   for (const [f, s] of [...PAPERS.map((f) => [f, text(f)]), ['the page', PAGE], ['the help', HELP]])

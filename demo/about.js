@@ -17,7 +17,7 @@ const find = (id) => L.designs.find((d) => d.id === id), itemOf = (d, kind) => d
 
 /* ---- What each card shows. n: how many things there are to see in it, one after the other; each takes `unit` of a screen's height to scroll by, or as
    many times that as `long` says ---- */
-const PLACES = SCREENS.filter((s) => s.shows !== 'picture');                             // on Instagram
+const PLACES = SCREENS.filter((s) => s.shows !== 'picture' && !s.many);                             // on Instagram
 const FRESH = { a: 'tide', b: '', which: 'a', screen: 'home', on: 'iphone', marks: false, room: 0 };
 const ON = ['iphone', 'iphone-small', 'android', 'duo', 'duo-open', 'tablet', 'desktop'], TWO = ['both', 'a', 'b'], TURNS = ['tide', 'seven', 'three'], MOST = 10;
 let turn = 0;

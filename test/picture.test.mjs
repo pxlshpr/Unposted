@@ -21,15 +21,18 @@ const wide = (b) => [b.readUInt32BE(16), b.readUInt32BE(20)], says = async (go) 
 test('a view is said as in the page’s address, and what isn’t there is told', () => {
   assert.equal(String(viewed('http://localhost:8540/#a=tide&s=story', list.designs)), 'a=tide&s=story');
   assert.equal(String(viewed('a=tide&on=duo', list.designs)), 'a=tide&on=duo');
-  for (const [words, no] of [['a=loop', /no design “loop”\. There are: tide, seven, three, waves/], ['s=feed', /no screen “feed”.*home, post/], ['on=iphone15', /no device “iphone15”.*iphone, iphone-max/], ['screen=story', /no word “screen”/]]) assert.throws(() => viewed(words, list.designs), no);
+  for (const [words, no] of [['a=loop', /no design “loop”\. There are: tide, seven, three, night, waves/], ['s=feed', /no screen “feed”.*home, post/], ['on=iphone15', /no device “iphone15”.*iphone, iphone-max/], ['screen=story', /no word “screen”/]]) assert.throws(() => viewed(words, list.designs), no);
 });
 
 test('which pictures, and what they are called', async () => {
   const names = async (v) => (await wanted(v, list)).map((w) => w.file);
   assert.deepEqual(await names({ picture: 'x' }), ['x.png']);
-  assert.deepEqual(await names({ picture: 'shots/' }), ['tide-home', 'tide-story', 'seven-home', 'seven-story', 'three-home', 'waves-reel'].map((n) => `shots/${n}-iphone.png`));
-  assert.deepEqual(await names({ picture: 'shots/', view: 'on=duo' }), ['tide-home', 'tide-story', 'seven-home', 'seven-story', 'three-home', 'waves-reel'].map((n) => `shots/${n}-duo.png`));
+  assert.deepEqual(await names({ picture: 'shots/' }), ['tide-home', 'tide-story', 'seven-home', 'seven-story', 'three-home', 'night-home', 'waves-reel'].map((n) => `shots/${n}-iphone.png`));
+  assert.deepEqual(await names({ picture: 'shots/', view: 'on=duo' }), ['tide-home', 'tide-story', 'seven-home', 'seven-story', 'three-home', 'night-home', 'waves-reel'].map((n) => `shots/${n}-duo.png`));
   assert.deepEqual(await names({ picture: 'shots/', view: 'a=tide&b=seven&v=both&on=android' }), ['shots/tide-seven-home-android.png']);
+  assert.deepEqual(await names({ picture: 'shots/', view: 'a=night&i=4' }), ['shots/night-home-iphone-4.png']);
+  assert.deepEqual([await names({ picture: 'shots/', view: 's=strip' }), await names({ picture: 'shots/', view: 'a=night&b=three&v=both&s=sheet' })], [['shots/three-strip.png'], ['shots/night-three-sheet.png']], 'a strip is one of a post that has several pictures');
+  await assert.rejects(wanted({ picture: 'x.png', view: 'a=tide&s=strip' }, list), /“tide” has one picture, and so no strip/);
   const views = async (view, l = list) => (await wanted({ picture: 'x.png', view }, l)).map((w) => w.view);
   assert.deepEqual([await views(), await views('on=duo'), await views('s=reel'), await views('b=tide&v=both')], [['a=tide'], ['on=duo&a=tide'], ['s=reel&a=waves'], ['b=tide&v=both&a=seven']], 'no design named: the first that is made for it');
   assert.deepEqual(await views('', { designs: [{ id: 'one', story: { files: [{ src: 'one.png' }] } }] }), ['a=one&s=story']);
@@ -47,18 +50,20 @@ test('which pictures, and what they are called', async () => {
 test('the pictures themselves, and one that lies among the posts is no post', async (t) => {
   let made;
   try {
-    made = await pictures({ where: [posts], wants: [{ view: 'a=tide' }, { view: 'a=tide&b=seven&v=both&s=story&on=iphone-small', ground: '#ff0000' }, { view: 'a=seven&s=home&frame=0&insta=0&marks=1', type: 'image/jpeg', ground: 'own' }, { card: ['a=tide', 'a=seven', 'a=three'], ground: '#F3EFFC' }] });
+    made = await pictures({ where: [posts], wants: [{ view: 'a=tide' }, { view: 'a=tide&b=seven&v=both&s=story&on=iphone-small', ground: '#ff0000' }, { view: 'a=seven&s=home&frame=0&insta=0&marks=1', type: 'image/jpeg', ground: 'own' }, { card: ['a=tide', 'a=seven', 'a=three'], ground: '#F3EFFC' }, { view: 'a=night&s=strip' }, { view: 'a=night&s=sheet' }] });
   } catch (e) { if (!/no browser here|open the page here/.test(e.message)) throw e; return t.skip(e.message); }
-  const [one, two, three, card] = made;
+  const [one, two, three, card, strip, sheet] = made;
   assert.ok(wide(one)[0] > 1300 && wide(one)[1] > 2700, wide(one).join());
   assert.ok(wide(two)[0] > wide(two)[1], 'two of them, side by side');
   assert.equal(three.readUInt16BE(0), 0xffd8);
   assert.deepEqual(wide(card), [1200, 630]);
+  assert.ok(wide(strip)[0] > 4000 && wide(strip)[0] > wide(strip)[1] * 5, `all of a strip, and not only what is seen of it: ${wide(strip)}`);
+  assert.ok(wide(sheet)[0] < wide(sheet)[1] * 3, `${wide(sheet)}`);
   for (const [n, b] of [['mine.png', one], ['mine.jpg', three]]) { writeFileSync(join(posts, n), b); assert.deepEqual(await size(join(posts, n)), { own: true }); }
   mkdirSync(join(posts, 'shots'));
   writeFileSync(join(posts, 'shots/tide.png'), one);
   rmSync(join(posts, 'unposted.json'));
-  assert.deepEqual((await read([posts])).designs.map((d) => d.id), ['seven', 'three-loaves', 'tide', 'waves']);
+  assert.deepEqual((await read([posts])).designs.map((d) => d.id), ['night', 'queue', 'seven', 'three-loaves', 'tide', 'waves']);
   cpSync(join(BAKERY, 'unposted.json'), join(posts, 'unposted.json'));
   const words = (await says(() => main([posts, '--check']))).join('\n');
   assert.match(words, /Seven sharp   #a=seven\n  Opened from a link   \(--view "a=seven&s=post&on=iphone&marks=1"\)\n    White on something bright, so it can’t be seen: the heart/);
@@ -75,9 +80,9 @@ test('the pictures themselves, and one that lies among the posts is no post', as
 test('the page as plain files: all of it, nothing of the folder’s own names, and only one at a time', async () => {
   const out = join(top, 'out'), w = await write({ where: [posts], out }), [page] = readdirSync(out).filter((f) => f.startsWith('page-'));
   assert.deepEqual(readdirSync(out).sort(), ['index.html', page]);
-  assert.equal(w.designs, 4);
+  assert.equal(w.designs, 5);
   const inPage = () => JSON.parse(/<script type="application\/json" id="list">(.*?)<\/script>/.exec(readFileSync(join(out, 'index.html'), 'utf8'))[1]), l = inPage(), files = l.designs.flatMap((d) => ['post', 'story', 'reel'].flatMap((k) => d[k]?.files ?? [])).map((f) => f.src);
-  assert.deepEqual(files.map((f) => f.replace(/\.(webp|png)$/, '')), ['tide-post', 'tide-story', 'seven-post', 'seven-story', 'three-post-1', 'three-post-2', 'three-post-3', 'waves-story.mp4', 'waves-story.mp4']);
+  assert.deepEqual(files.map((f) => f.replace(/\.(webp|png)$/, '')), ['tide-post', 'tide-story', 'seven-post', 'seven-story', 'three-post-1', 'three-post-2', 'three-post-3', ...Array.from({ length: 10 }, (_, i) => `night-post-${i + 1}`), 'waves-story.mp4', 'waves-story.mp4']);
   for (const f of [...files.map((f) => `files/${f}`), 'app.js', 'gsap.js', 'ship.svg', 'fonts/handjet.woff2']) assert.ok(existsSync(join(out, page, f)), f);
   for (const f of ['own.js', 'folder.js', 'picture.js', 'index.html']) assert.ok(!existsSync(join(out, page, f)), f);
   for (const f of readdirSync(join(out, page)).filter((f) => f.endsWith('.js')))                 // whatever a script asks for is there, but for the two other ways of getting posts

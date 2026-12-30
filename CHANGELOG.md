@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- **Posts to swipe through feel like Instagram's.** One picture a swipe, however hard; the count that comes and goes; its dots, for ten pictures and more; arrows, keys and a pull of the mouse on a computer. Every picture is there before you are. The address says which one is seen (`i=4`), and it stays when anything else changes.
+- **As large as it really is.** The corner button now goes from edge to edge of a phone, keeps A, B and the star at hand, and has an address (`full=1`).
+- **One strip against another.** A tap goes to the other post at the same picture, at once, with nothing else moving. Side by side they are swiped together, or each by itself.
+- **Strip** and **Sheet**, two new tabs: all pictures of a post in a row as one long picture, and small on one page. Two strips move together. A tap opens a picture in the feed, a star picks that one alone.
+- On a keyboard ← and → go through a post's pictures, ↑ and ↓ through the designs.
+
 ## 0.3.0
 
 - **Not only posts.** A design can have a `picture` in `unposted.json`: a poster, a shirt, a flyer. It stands there as it is, without a device and without Instagram, on a tab that `pictures` gives a name. It can be compared, looked at closely and picked like a post.

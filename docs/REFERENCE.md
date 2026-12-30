@@ -115,14 +115,16 @@ The page's address always holds what is seen. Send it, and it opens like that. A
 | --- | --- |
 | `a`, `b` | a design, and another one to compare it with |
 | `v` | which of the two is seen: `a`, `b` or `both` |
-| `s` | `home` the feed, `post` opened from a link, `story`, `grid` the profile, `reel`; `picture`, what [isn't for Instagram](#not-for-instagram) |
+| `i` | which picture of a post that has several, from 1: `i=4`. Two that are compared are at the same one; `i=4,6` once they have been let go of each other |
+| `s` | `home` the feed, `post` opened from a link, `story`, `grid` the profile, `reel`; `strip` and `sheet`, [all pictures of one post](#several-pictures-in-one-post); `picture`, what [isn't for Instagram](#not-for-instagram) |
 | `on` | the device: see below |
 | `t` | `light` or `dark`. Without it, as the reader's own device is |
 | `frame=0` | without the device around the screen |
 | `insta=0` | without Instagram's screen. With both of these: nothing but the picture |
-| `marks=1` | with marks on what gets covered |
+| `marks=1` | with marks on what gets covered; on a strip, with a line at every cut |
+| `full=1` | Instagram fills the screen it is looked at on: on a phone the post is exactly as large as it will be, with nothing drawn around it |
 | `bleed` | room at the edge: `tide/post:8:edge`. More than one with commas between |
-| `picks` | what is picked: `tide,seven`, or `tide/picture` for only that |
+| `picks` | what is picked: `tide,seven`, or `tide/picture` for only that, or `night/3` for the third picture of a post |
 
 `bleed` is a design's id, `/`, the kind (`post`, `story`, `reel`), then with `:` between them: how much room in percent (0 to 40), what it is made of (`edge`, `mirror`, `colour`, `blur`), where the picture leans to (`50:50` is the middle, `50:100` the foot), and the shape it gets (`4_5`, `3_4`, `1_1`, `9_16`). What is missing from the end is as it would be.
 
@@ -144,9 +146,11 @@ The page's address always holds what is seen. Send it, and it opens like that. A
 
 | Keys | |
 | --- | --- |
-| ← → | the design before, the next one |
+| ← → | the picture before and the next one, in a post with several; otherwise the design |
+| ↑ ↓ | the design before, the next one |
 | C | compare two. Space goes from one to the other, B shows both |
-| 1 to 6 | the tabs, one after the other: feed, opened, story, grid, reel, what isn't for Instagram |
+| L | two posts with several pictures: swiped together, or each by itself |
+| 1 to 8 | the tabs, one after the other: feed, opened, story, grid, reel, strip, sheet, what isn't for Instagram. Only those that there is something for |
 | F, I, D, M | the device, Instagram's screen, dark, marks |
 | S | pick this one |
 | Z | closer, and all of it again |
@@ -156,9 +160,19 @@ On a phone, swipe the picture for the next design and tap it to go from A to B. 
 
 **Closer.** Double-tap a spot on the picture and it comes close enough to read; double-tap again, or tap the X, and all of it is back. In between one finger moves it about. For a size of your own, tap twice and leave the finger there: push it up to come closer, pull it down to go away, as on Apple's maps. Two fingers pinch, and so does a trackpad. Two designs beside each other come closer together and always show the same spot, and so do two that you go between with a tap, or the next one from the row.
 
+### Several pictures in one post
+
+Swipe through them as on Instagram. It is the browser's own scrolling, so it feels like the phone it is on: one picture a swipe, however hard, and it gives way at both ends. All of them are fetched before you get there. With a mouse there are arrows on the picture, or pull it; on a keyboard it is ← and →.
+
+**As large as it really is.** The corner button fills the phone's screen with Instagram's (`full=1`): the post goes from edge to edge, exactly as large as it will be there. That is where to judge how it feels. Safari keeps its own bars; put the page on the Home Screen and open it from there, and they are gone.
+
+**One against another.** Compare two posts, and tap the picture to go from the one to the other. It is there at once, at the same picture, and nothing else moves, so whatever changes is what differs. A and B in the bar do the same, and answer as fast as you tap. Side by side ("Both") the two are swiped together; the link between A and B lets go of them, and then each stays where you leave it.
+
+**The strip** is all of them in a row as one long picture, as you may have drawn it. Push it along with a finger, or double-tap to come closer. "The cuts" in the settings draws a line where one ends and the next begins. Two strips lie one above the other and move together. **The sheet** is all of them small on one page. A tap on a picture in either opens it in the feed, and the star under it picks that one alone: "slide 3 of this one, slide 5 of that one". The star above picks the whole post, and offers "Only slide 3" for a moment.
+
 **Room at the edge** ("Bleed" in the settings) makes the picture's own edge grow outward, so that what is in it sits further in and away from the buttons. "Save this picture" writes the result in the post's own size.
 
-**Save this view** writes a PNG of what stands on the stage: the device, or both of them, with the posts in them.
+**Save this view** writes a PNG of what stands on the stage: the device, or both of them, with the posts in them. Of a strip it is all of it, from the first picture to the last.
 
 ## What gets covered
 
@@ -180,7 +194,9 @@ npx github:pxlshpr/Unposted ./posts --picture shots/
 npx github:pxlshpr/Unposted ./posts --picture shots/ --view "on=android&t=dark"
 ```
 
-With a file, it is the view that `--view` says. With a folder (it ends in `/`, or is there already), one picture of every design in every place it is made for, called `tide-story-iphone.png` (`tide-picture.png` when it isn't for Instagram); `--view` then says how all of them are seen, unless it names a design or a screen itself.
+With a file, it is the view that `--view` says. With a folder (it ends in `/`, or is there already), one picture of every design in every place it is made for, called `tide-story-iphone.png` (`tide-picture.png` when it isn't for Instagram, `night-home-iphone-4.png` with `i=4`); `--view` then says how all of them are seen, unless it names a design or a screen itself.
+
+A strip is the quickest look at a post with several pictures, all of it in one PNG: `--view "a=three&s=strip&marks=1"`, with a line at every cut. `s=sheet` puts them on one page.
 
 - `--ground`: what is behind the device. `white` (as it is), `black`, `own` (the colour at the picture's edge), any CSS colour, or `none` for nothing.
 - `--at`: where a film stands, in seconds. 1, unless you say it.

@@ -5,39 +5,40 @@ import { bleed, blob, HOWS, SHAPES } from './bleed.js';
 import { cropped, judge, light, marks } from './checks.js';
 import { DEVICES, device } from './devices.js';
 import { safe, SCREENS } from './instagram.js';
-import { again, glide, LAST, later as after, moves, settle } from './move.js';
+import { again, atOnce, glide, LAST, later as after, moves, settle } from './move.js';
 import { hand, SOON } from './hand.js';
 import { patch } from './patch.js';
+import * as slides from './slides.js';
 import { Stage } from './stage.js';
 import { format, parse } from './state.js';
 import { ahead, covered, still } from './view.js';
 
 const $ = (id) => document.getElementById(id), root = document.documentElement, TITLE = document.title;
 const P = await ({ own: () => import('./own.js'), written: () => import('./written.js') }[root.dataset.posts] ?? (() => import('./folder.js')))(), { src } = P;      // where the posts come from
-for (const [id, name] of [['compare', 'compare'], ['open', 'settings'], ['shut', 'close'], ['full', 'full'], ['star', 'star'], ['back', 'close'], ['far', 'close'], ['put', 'close']]) $(id).innerHTML = icon(name);
+for (const [id, name] of [['compare', 'compare'], ['open', 'settings'], ['shut', 'close'], ['full', 'full'], ['star', 'star'], ['back', 'close'], ['far', 'close'], ['put', 'close'], ['prev', 'before'], ['next', 'after']]) $(id).innerHTML = icon(name);
 $('brand').innerHTML = `${crew('#38BDF8')}<b>Unposted</b>`;
 
-let L = { designs: [], pairs: [], account: {}, counts: {} }, S = parse(location.hash), dusk = false, full = false, first = true;
+let L = { designs: [], pairs: [], account: {}, counts: {} }, S = parse(location.hash), dusk = false, first = true;
 const finds = new Map(), lights = new Map();
-const pair = new Stage($('a'), $('b'), (view, side, s, how) => { const now = S; S = s; show(view, find(S[side]), S.w, how); S = now; });
+const pair = new Stage($('a'), $('b'), (view, side, s, how) => { const now = S; S = s; show(view, find(S[side]), S.w, how, side); S = now; });
 
 /* ---- What is there ---- */
-const find = (id) => L.designs.find((d) => d.id === id);
-const kindOf = (screen = S.screen) => SCREENS.find((s) => s.id === screen).shows;
+const find = (id) => L.designs.find((d) => d.id === id), at = (screen) => SCREENS.find((s) => s.id === screen);
+const kindOf = (screen = S.screen) => at(screen).shows, many = (screen = S.screen) => !!at(screen).many;          // many: all pictures of a post at once
 const key = (d, kind = kindOf()) => `${d.id}/${kind}`;
 const side = () => (S.side === 'both' ? 'a' : S.side);
 const now = () => find(S[side()]);
 /** Those that there is something to see of on a screen. A shirt has no place in the feed, and a post none beside the shirts. */
-const here = (kind = kindOf()) => L.designs.filter((d) => (kind === 'picture' ? d.picture : d.post || d.story || d.reel));
-const has = (kind) => L.designs.some((d) => d[kind]), can = (kind) => (kind === 'reel' ? has('reel') || has('story') : here(kind).length > 0);
-const screens = () => SCREENS.filter((s) => can(s.shows)).map((s) => (s.id === 'picture' && L.pictures ? { ...s, name: L.pictures } : s));
+const here = (kind = kindOf(), all = many()) => L.designs.filter((d) => (kind === 'picture' ? d.picture : all ? d.post?.files.length > 1 && !d.post.files.some((f) => f.film) : d.post || d.story || d.reel));
+const has = (kind) => L.designs.some((d) => d[kind]), can = (s) => (s.shows === 'reel' ? has('reel') || has('story') : here(s.shows, !!s.many).length > 0);
+const screens = () => SCREENS.filter(can).map((s) => (s.id === 'picture' && L.pictures ? { ...s, name: L.pictures } : s));
 /** What the star is for: a design, or by itself the shirt that goes with it. And that in words. */
-const mark = (d) => (kindOf() === 'picture' ? key(d) : d?.id), marked = (p) => find(p.split('/')[0]), called = (p) => marked(p).name + (p.includes('/') ? ` (${screens().find((s) => s.id === 'picture').name})` : '');
+const mark = (d) => (kindOf() === 'picture' ? key(d) : d?.id), marked = (p) => find(p.split('/')[0]), part = (p) => p.split('/')[1], called = (p) => marked(p).name + (!part(p) ? '' : ` (${Number(part(p)) ? `slide ${part(p)}` : L.pictures ?? at('picture').name})`);
 const seen = () => $('panel').classList.contains('up') || innerWidth > 1080;             // the settings: always there in a wide window, beside the stage when asked for in a middling one, a sheet on a phone
 const dark = () => S.dark ?? (dusk || matchMedia('(prefers-color-scheme: dark)').matches);
 
 function where() {
-  if (full || S.on === 'own') {
+  if (S.full || S.on === 'own') {
     const w = innerWidth, h = innerHeight, phone = w < 700;
     return { id: 'own', name: 'This screen', kind: phone ? 'phone' : w < 1200 ? 'tablet' : 'desktop', w, h, top: phone ? 8 : 0, corner: 0, edge: 0, short: phone && h / w < 1.9, ownTop: true };
   }
@@ -47,7 +48,7 @@ function where() {
 /** An address may name a design that isn't there: then it is the first one, and that is said, or somebody looks at the wrong post and doesn't know. */
 function known(aloud) {
   const { a, b } = S;
-  if (!can(kindOf())) S.screen = can('post') || !can('picture') ? 'home' : 'picture';
+  if (!can(at(S.screen))) S.screen = here('post', false).length || !has('picture') ? 'home' : 'picture';
   if (find(a) && !here().includes(find(a))) S.screen = find(a).picture ? 'picture' : 'home';      // what was asked for, where there is something of it
   if (!find(a)) S.a = here()[0]?.id ?? '';
   if (b && !find(b)) { S.b = ''; S.side = 'a'; }
@@ -80,6 +81,7 @@ async function load() {
   finds.clear();
   draw();
   panel();
+  if (begins && S.full) ours();
   if (begins && moves()) pair.one.enter({ ship: shipAt() });
   setTimeout(inspect, 250);
 }
@@ -107,11 +109,14 @@ function shown(d, kind = kindOf()) {
   return { w: it.w, h: kind === 'post' ? it.w / Math.min(1.91, Math.max(film ? 0.8 : 0.75, it.w / it.h)) : it.h, files, bleed: null };   // the feed cuts what is taller or wider than it takes
 }
 
-/** The same for a view: what goes into the picture's place. In the grid only the first of several is seen. */
-function faceOf(d, item = shown(d)) {
-  if (!item) return { id: 'none', files: [], ratio: 0.8, alt: '', bleed: null };
+/** Which of its pictures is seen of the one on a side, from 0. Two that are looked at together are at the same one, until they have been let go of each other. */
+const ofSide = (side) => (side === 'b' && S.j != null ? 'j' : 'i'), nth = (d, i = S[ofSide(side())]) => Math.max(0, Math.min(i, (S.screen === 'grid' ? 1 : itemOf(d)?.files.length ?? 1) - 1));
+
+/** The same for a view: what goes into the picture's place, and which of several is seen. In the grid only the first of them is. */
+function faceOf(d, item = shown(d), i) {
+  if (!item) return { id: 'none', files: [], at: 0, ratio: 0.8, alt: '', bleed: null };
   const files = S.screen === 'grid' && !(item.files[0].film) ? item.files.slice(0, 1) : item.files;
-  return { id: files.map((f) => f.src).join('|'), files, ratio: item.w / item.h, alt: d.name, bleed: item.bleed, little: () => [...$('strip').children].find((t) => t.dataset?.id === d.id)?.querySelector('video, img') };
+  return { id: files.map((f) => f.src).join('|'), files, at: Math.min(nth(d, i), files.length - 1), ratio: item.w / item.h, alt: d.name, bleed: item.bleed, little: () => [...$('strip').children].find((t) => t.dataset?.id === d.id)?.querySelector('video, img') };
 }
 
 /** A line about it: a shirt may have one of its own. */
@@ -120,27 +125,43 @@ const noteOf = (d) => (kindOf() === 'picture' && d?.picture?.note) || d?.note;
 const words = (d) => d.caption || (L.yours ? 'Your words go here' : d.name);
 
 /* ---- Drawing ---- */
-const alone = () => kindOf() === 'picture' || (!S.frame && !S.chrome && !full);         // nothing but the picture
+const alone = () => kindOf() === 'picture' || (!S.frame && !S.chrome && !S.full && !many());         // nothing but the picture
 
-function show(view, d, w, how) {
-  const item = shown(d), dev = alone() ? { id: 'alone', w: 402, h: Math.round(item ? (402 * item.h) / item.w : 502), top: 0, kind: 'phone', corner: 0, edge: 0 } : w;
+/** The room on the stage, and that for one of two. A strip goes from one edge of it to the other. */
+function room() {
+  const st = $('stage'), small = innerWidth < 900, sheet = small && !S.full && $('panel').classList.contains('up') ? st.getBoundingClientRect().bottom - (innerHeight - $('panel').offsetHeight - 24) : 0, bare = S.full || S.on === 'own', two = !!S.b && S.side === 'both';
+  const x = S.screen === 'strip' || (bare && !many()) ? 0 : small ? 14 : 50, y = bare && !many() ? 0 : small ? 8 : 18, gap = many() ? (small ? 16 : 34) : small ? 12 : 56, w = Math.floor(st.clientWidth - x * 2), h = Math.floor(st.clientHeight - Math.max(0, sheet) - y * 2);
+  return { x, y, w, h, gap, small, bare, each: two ? [{ w, h: Math.floor((h - gap) / 2) }, ...(S.screen === 'strip' ? [] : [{ w: Math.floor((w - gap) / 2), h }])] : [{ w, h }] };
+}
+/** How all pictures of a post lie there, on a strip or a sheet: as large as they can be. */
+function formOf(item) {
+  if (!many() || !item) return null;
+  const all = room().each.map((r) => (S.screen === 'strip' ? slides.strip(r, item.w / item.h) : slides.sheet(item.files.length, r, item.w / item.h)));
+  return all.sort((a, b) => b.wide - a.wide)[0];
+}
+
+function show(view, d, w, how, side) {
+  const item = shown(d), form = formOf(item), lone = { id: 'alone', top: 0, kind: 'phone', corner: 0, edge: 0 };
+  const dev = form ? { ...lone, w: form.w, h: form.h, air: true } : alone() ? { ...lone, w: 402, h: Math.round(item ? (402 * item.h) / item.w : 502) } : w;
   view.dev = dev;
-  view.framed = S.frame && !full && dev.id !== 'own' && dev.id !== 'alone';
+  view.framed = S.frame && !S.full && dev.id !== 'own' && dev.id !== 'alone';
   view.show({
-    device: dev, screen: alone() && S.screen !== 'picture' ? 'bare' : S.screen, dark: dark(), chrome: S.chrome || full, item: item && { w: item.w, h: item.h, files: item.files.map(() => 0) }, account: L.account, caption: words(d), counts: { ...L.counts, ...d.counts },
-    ago: L.ago, sticker: d.sticker, time: '9:41', face: faceOf(d, item),
+    device: dev, form, screen: alone() && S.screen !== 'picture' ? 'bare' : S.screen, dark: dark(), chrome: S.chrome || S.full, item: item && { w: item.w, h: item.h, files: item.files.map(() => 0) }, account: L.account, caption: words(d), counts: { ...L.counts, ...d.counts },
+    ago: L.ago, sticker: d.sticker, time: '9:41', face: faceOf(d, item, S[ofSide(side)]),
     tiles: S.screen !== 'grid' ? [] : [d, ...L.designs.filter((x) => x !== d && x.post)].slice(0, 6).map((x) => { const i = shown(x, 'post'); return i?.files[0].film === false ? { src: x === d ? '' : tile(i) || i.files[0].src, ours: x === d } : null; }).filter(Boolean),
   }, how);
   const sig = `${view.sig}|${S.marks}|${d.id}|${lights.has(key(d))}`;
-  if (view.marked !== sig) { view.marked = sig; view.marks(S.marks && !alone() ? marks(view.layer.over, lights.get(key(d)), S.screen === 'home') : ''); }
+  if (view.marked !== sig) { view.marked = sig; view.marks(S.marks && !alone() && !form ? marks(view.layer.over, lights.get(key(d)), S.screen === 'home') : ''); }
+  view.root.classList.toggle('cuts', S.marks && !!form);
+  for (const b of view.root.querySelectorAll('.nth')) b.classList.toggle('on', S.picks.includes(`${d.id}/${b.dataset.nth}`));
 }
 
 let before = '';
 /** Brings the page to what the state says. how: { way: [x, y], the side the next picture's pixels come from; ship: the ship shoots them; now: no movement for a bleed under a thumb }. */
 function draw(how = {}) {
   const w = where(), both = !!S.b && S.side === 'both', st = $('stage'), stood = st.getBoundingClientRect();
-  document.body.classList.toggle('full', full);
-  $('back').hidden = !full;
+  document.body.classList.toggle('full', S.full);
+  $('back').hidden = !S.full;
   $('empty').hidden = !!L.designs.length;
   document.body.classList.toggle('vacant', !L.designs.length);
   document.body.classList.toggle('unseen', L.checks === false);
@@ -153,49 +174,77 @@ function draw(how = {}) {
   if (L.designs.length) {
     const what = [S.screen, w.id, S.frame].join();
     if (what !== before) { before = what; pair.far(); }                                 // another screen is seen whole first; another design at the same spot
+    pair.loose = S.j != null;
     pair.show(both ? 'both' : side(), { ...S, w }, how);
     fit();
   }
-  const hash = format(S);
-  if (hash !== location.hash) history.replaceState(null, '', location.pathname + location.search + hash);       // whole: by itself it would belong to the page's <base>
+  drawnFor = roomy();
+  address();
+}
+let drawnFor = '';                                                                     // how large the stage was the last time
+const roomy = () => `${innerWidth}x${innerHeight} ${stage.clientWidth}x${stage.clientHeight}`;
+
+/** The address says what is seen, so that a link opens it. Safari takes a hundred changes of it in half a minute and no more: what comes quickly is written once. */
+let wrote = -1e4, writes;
+const link = () => location.pathname + location.search + format(S);                      // whole: by itself the end of it would belong to the page's <base>
+function address() {
+  clearTimeout(writes);
+  const early = wrote + 400 - performance.now();
+  if (early > 0) return void (writes = setTimeout(address, early));
+  if (format(S) === location.hash) return;
+  wrote = performance.now();
+  try { history.replaceState(null, '', link()); } catch { wrote += 6000; writes = setTimeout(address, 6400); }
 }
 
 function fit(plain = false) {
-  const st = $('stage'), sheet = innerWidth < 900 && !full && $('panel').classList.contains('up') ? st.getBoundingClientRect().bottom - (innerHeight - $('panel').offsetHeight - 24) : 0, sw = st.clientWidth, sh = st.clientHeight - Math.max(0, sheet), bare = full || S.on === 'own', small = innerWidth < 900;
-  const px = bare ? 0 : small ? 14 : 50, py = bare ? 0 : small ? 8 : 18, gap = small ? 12 : 56, most = small ? 1.4 : 1.15, edge = bare ? 0 : small ? 8 : 18;
-  pair.fit({ x: px, y: py, w: sw - px * 2, h: sh - py * 2 }, { gap, most, plain, all: { x: edge, y: edge / 2, w: sw - edge * 2, h: sh - edge, c: bare ? 0 : 12 } });
+  const { x, y, w, h, gap, small, bare } = room(), edge = bare ? 0 : small ? 8 : 18;
+  pair.fit({ x, y, w, h }, { gap, most: many() ? 1 : small ? 1.4 : 1.15, plain, all: { x: edge, y: edge / 2, w: w + (x - edge) * 2, h: h + y * 2 - edge, c: bare ? 0 : 12 } });
 }
+
+/** Another picture of the same post is seen: a thumb has swiped to it, or a mouse has pulled it there. */
+for (const v of pair.views) v.turned = (view, i) => {
+  const k = ofSide(view.side);
+  if (S[k] === i) return;
+  S[k] = i;
+  about();
+  soon();
+  address();
+};
 
 /** What is likely to be asked for next is fetched while nothing else goes on. */
 let later;
 function soon() {
   clearTimeout(later);
   later = setTimeout(() => {
-    const near = [now(), beside(1), beside(-1), find(S.a), find(S.b)];
-    for (const d of new Set(near)) if (d) ahead(faceOf(d));
-    if (near[0]) for (const kind of ['post', 'story', 'reel']) if (itemOf(near[0], kind)) { const it = shown(near[0], kind); ahead({ ...faceOf(near[0], it), files: it.files }); }
-  }, 300);
+    const d = now(), two = !!S.b && S.side !== 'both', k = S.side === 'a' ? 'b' : 'a', o = S.b && find(S[k]), other = o && faceOf(o, shown(o), S[ofSide(k)]);
+    if (d) ahead(faceOf(d), true);                                                      // every picture of it, the nearest first; and of the other one, which lies ready under it
+    if (o) ahead(other, true);
+    pair.one.beneath(two && flips() ? other : null);
+    for (const d of [beside(1), beside(-1)]) if (d) ahead(faceOf(d));
+    if (d) for (const kind of ['post', 'story', 'reel']) if (itemOf(d, kind)) { const it = shown(d, kind); ahead({ ...faceOf(d, it), id: it.files.map((f) => f.src).join('|'), files: it.files, at: 0 }); }
+  }, pair.one.pixels.on ? 760 : 300);
 }
 
 /* ---- The bars around it ---- */
 function bars() {
-  const d = now(), two = !!S.b, it = itemOf(d);
+  const d = now(), two = !!find(S.b), it = itemOf(d);
   if ($('name').textContent !== (d?.name ?? L.title)) {
     $('name').textContent = d?.name ?? L.title;
     if (moves() && !first) gsap.fromTo($('name'), { y: 9, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: 'power3.out', overwrite: true, clearProps: 'transform,opacity' });
   }
-  $('note').textContent = noteOf(d) || (d ? `${kindOf() === 'picture' ? (it?.files.length > 1 ? `${it.files.length} pictures` : 'Picture') : kindOf() === 'story' ? 'Story' : kindOf() === 'reel' ? 'Reel' : d.post?.files.length > 1 ? `Post, ${d.post.files.length} pictures` : 'Post'}${it ? `, ${Math.round(it.w)} × ${Math.round(it.h)}` : ''}` : '');
   if (two && $('ab').hidden && moves()) gsap.fromTo($('ab'), { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.34, delay: 0.05, ease: 'power2.out', overwrite: true, clearProps: 'opacity,transform' });
   $('ab').hidden = !two;
   if (two) {
     $('nameA').textContent = find(S.a).name;
     $('nameB').textContent = find(S.b).name;
     for (const b of $('ab').children) b.classList.toggle('on', b.dataset.side === S.side);
+    const both = [S.a, S.b].every((id) => S.screen !== 'grid' && itemOf(find(id))?.files.length > 1), b = $('joined');
+    b.hidden = !both || S.screen === 'sheet';
+    if (b.ariaPressed !== `${S.j == null}` || !b.firstChild) { b.innerHTML = icon(S.j == null ? 'link' : 'apart', 1.5); b.ariaPressed = S.j == null; b.title = S.j == null ? 'Both are swiped together. Tap to let go' : 'Each is swiped by itself. Tap to go together again'; }
   }
-  const picked = S.picks.includes(mark(d));
-  $('star').innerHTML = icon(picked ? 'starred' : 'star');
-  $('star').setAttribute('aria-pressed', picked);
-  $('star').hidden = L.designs.length < 2;
+  $('by').hidden = !S.full || two || here().length < 2;
+  $('star').hidden = $('fav').hidden = L.designs.length < 2;
+  $('fav').hidden ||= !S.full;
   $('compare').hidden = here().length < 2;
   $('compare').setAttribute('aria-pressed', two);
   $('screens').innerHTML = screens().map((s) => `<button data-s="${s.id}" class="${s.id === S.screen ? 'on' : ''}" title="${s.says}" ${s.id === S.screen ? 'aria-current="true"' : ''}>${safe(s.name)}</button>`).join('');
@@ -209,7 +258,23 @@ function bars() {
   document.body.classList.toggle('sees', !!f.length);
   $('chip').hidden = !f.length;
   $('note').hidden = !!f.length && innerWidth < 900;
-  $('chip').textContent = f.length === 1 ? 'One thing to look at' : `${f.length} things to look at`;
+  about();
+}
+
+/** What is said about the one that is seen: which picture of how many, its line, and whether it is picked. */
+function about() {
+  const d = now(), it = itemOf(d), n = S.screen === 'grid' ? 1 : it?.files.length ?? 1, kind = kindOf(), size = it ? `${Math.round(it.w)} × ${Math.round(it.h)}` : '';
+  const what = noteOf(d) || (d ? `${kind === 'picture' ? 'Picture' : kind === 'story' ? 'Story' : kind === 'reel' ? 'Reel' : 'Post'}${size && `, ${size}`}` : '');
+  $('note').textContent = n > 1 ? `${nth(d) + 1} of ${n}${what && ` · ${what}`}` : what;
+  const f = finds.get(d?.id)?.length;
+  $('chip').textContent = n > 1 && innerWidth < 900 ? `${nth(d) + 1}/${n} · ${f} to look at` : f === 1 ? 'One thing to look at' : `${f} things to look at`;
+  const picked = S.picks.includes(mark(d)) || (n > 1 && S.picks.includes(`${d.id}/${nth(d) + 1}`));
+  for (const id of ['star', 'fav']) {
+    if ($(id).ariaPressed === `${picked}` && $(id).firstChild) continue;
+    $(id).innerHTML = icon(picked ? 'starred' : 'star');
+    $(id).setAttribute('aria-pressed', picked);
+  }
+  $('byname').textContent = d?.name ?? '';
 }
 
 /* The row's little pictures, made once and one after the other: a phone needn't hold a dozen full ones for them. */
@@ -255,7 +320,7 @@ function strip() {
     t.querySelector('.tag').hidden = !tag;
     t.querySelector('.tag').classList.toggle('b', id === S.b);
     if (tag) t.querySelector('.tag').textContent = id === S.a ? 'A' : 'B';
-    t.querySelector('.star').hidden = !S.picks.includes(mark({ id }));
+    t.querySelector('.star').hidden = !S.picks.some((p) => p === mark({ id }) || (p.startsWith(`${id}/`) && Number(part(p)) && kind === 'post'));
   }
   for (const e of row.querySelectorAll('.shot')) e.style.width = '';                    // some may still be growing: the mark goes to where the chosen one will be
   glide(row, 'at-ring');
@@ -280,9 +345,9 @@ const row = (act, name, says, on) => `<button class="opt" role="switch" aria-che
 const seg = (act, list, at) => `<div class="seg" role="group">${list.map((x) => `<button data-act="${act}" data-v="${x.id}" class="${x.id === at ? 'on' : ''}" title="${x.says ?? ''}">${x.name}</button>`).join('')}</div>`;
 
 function panel() {
-  const d = now(), kind = kindOf(), it = itemOf(d, kind), b = it && bleedOf(d, kind, it), film = it?.files.some((f) => f.film), posted = kind !== 'picture', f = posted ? finds.get(d?.id) ?? [] : [], fresh = !$('inside').firstElementChild;
+  const d = now(), kind = kindOf(), it = itemOf(d, kind), b = it && bleedOf(d, kind, it), film = it?.files.some((f) => f.film), all = many(), posted = kind !== 'picture', f = posted ? finds.get(d?.id) ?? [] : [], fresh = !$('inside').firstElementChild;
   const what = kind === 'post' ? 'post' : kind, pairs = posted ? L.pairs.map((p, i) => ({ ...p, i })).filter((p) => [p.a, p.b].every((id) => here().some((x) => x.id === id))) : [];      // what they ask is asked of posts
-  patch($('inside'), `${!posted ? '' : `<section data-is="device"><h2>Device</h2><div class="devices">${DEVICES.map((x) => `<button data-act="on" data-v="${x.id}" class="${x.id === S.on ? 'on' : ''}">${outline(x)}<span>${x.name}</span></button>`).join('')}</div>
+  patch($('inside'), `${all ? `<section data-is="strip">${S.screen === 'strip' ? row('marks', 'The cuts', 'A line where one picture ends and the next begins', S.marks) : ''}<p class="quiet">${S.screen === 'strip' ? 'Tap a picture to see it in the feed.' : 'Tap one to see it in the feed.'} Its star picks that one alone.</p></section>` : ''}${!posted || all ? '' : `<section data-is="device"><h2>Device</h2><div class="devices">${DEVICES.map((x) => `<button data-act="on" data-v="${x.id}" class="${x.id === S.on ? 'on' : ''}">${outline(x)}<span>${x.name}</span></button>`).join('')}</div>
   ${row('frame', 'The device around it', 'Off: only its screen', S.frame)}${row('chrome', 'Instagram’s screen', 'Off: only the picture, where it stands', S.chrome)}
   <div class="opt"><span>Instagram in${dusk ? '<small>Something on this device darkens pages. Turn it off for this page to see Light as it is.</small>' : ''}</span>${seg('dark', [{ id: 'light', name: 'Light' }, { id: 'dark', name: 'Dark' }], dark() ? 'dark' : 'light')}</div>
   ${L.checks === false ? '' : row('marks', 'What gets covered', 'Marks where Instagram’s buttons and words stand on the picture', S.marks)}</section>`}
@@ -290,7 +355,7 @@ function panel() {
   <div class="two">${seg('ground', GROUNDS, ground)}</div>${maker('snap', 'Save this view')}</section>
   ${P.own ? yours(d) : ''}
   ${f.length ? `<section data-is="finds"><h2>To look at in “${safe(d.name)}”</h2><ul class="finds">${f.map((x, i) => `<li><button data-act="find" data-v="${i}"><span>${safe(x.says)}<small>${safe(x.at)}</small></span></button></li>`).join('')}</ul></section>` : ''}
-  ${posted && it && !film ? `<section data-is="bleed"><h2>Bleed <span>${safe(d.name)}, ${what}</span></h2><p class="quiet">Carries the picture’s own edge outward, so what is in it sits further in.</p>
+  ${posted && it && !film && !all ? `<section data-is="bleed"><h2>Bleed <span>${safe(d.name)}, ${what}</span></h2><p class="quiet">Carries the picture’s own edge outward, so what is in it sits further in.</p>
   <div class="slide"><span class="pull" style="--at:${b.room * 4}%;--n:${b.room / 25}"><img src="ship.svg" alt=""><input type="range" min="0" max="25" step="1" value="${b.room}" aria-label="Room at the edge" data-act="room"></span><output>${b.room} %</output></div>
   <div class="two">${seg('how', HOWS, b.how)}<div class="lean" role="group" aria-label="Where it leans to">${[0, 50, 100].map((y) => [0, 50, 100].map((x) => `<button data-act="lean" data-v="${x}:${y}" class="${b.x === x && b.y === y ? 'on' : ''}" aria-label="${['Left', 'Middle', 'Right'][x / 50]}, ${['top', 'middle', 'foot'][y / 50]}"></button>`).join('')).join('')}</div></div>
   <div class="two">${seg('to', SHAPES.map((s) => ({ id: s.id, name: s.name })), b.to ?? '')}</div>
@@ -406,13 +471,27 @@ function choose(id, how) {
 }
 const beside = (n) => { const all = here(), i = all.findIndex((d) => d.id === S[side()]); return all[(i + n + all.length) % all.length]; };
 const step = (n) => { const next = beside(n); if (next) set({ [side()]: next.id }, true, { way: [n, 0], ship: true }); };
-const flip = () => S.b && set({ side: S.side === 'a' ? 'b' : 'a' }, true, { way: [S.side === 'a' ? 1 : -1, 0], last: 0.34 });
+/** From one of the two to the other. It is there at once, and nothing moves: so whatever changes is what differs. A film comes by pixels, as from anywhere. */
+const flips = () => [S.a, S.b].every((id) => !itemOf(find(id))?.files.some((f) => f.film));
+const flip = () => { const to = S.side === 'a' ? 'b' : 'a'; if (S.b) { if (flips()) atOnce(() => set({ side: to }, true, { flip: true })); else set({ side: to }, true, { way: [to === 'b' ? 1 : -1, 0], last: 0.34 }); } };
+/** From one picture of a post to the one beside it. False when it has only one. */
+function turn(n, v = S.side === 'both' ? pair.lead ?? pair.one : pair.one) {
+  const d = find(S[v.side]), k = ofSide(v.side), most = (S.screen === 'grid' ? 1 : itemOf(d)?.files.length ?? 1) - 1, i = nth(d, S[k]), to = Math.max(0, Math.min(most, i + n));
+  if (to !== i) set({ [k]: to }, false);
+  return most > 0;
+}
+/** The two are swiped together, or each by itself. */
+function join() {
+  const { side: s } = S.side === 'both' ? pair.lead ?? pair.one : pair.one;
+  set(S.j == null ? { j: S.i } : { i: S[ofSide(s)], j: null });
+  say(S.j == null ? 'Both are swiped together' : 'Each is swiped by itself now');
+}
 function compare() {
-  if (S.b) return set({ a: S[side()], b: '', side: 'a' });
+  if (S.b) return set({ a: S[side()], b: '', side: 'a', i: S[ofSide(side())], j: null });
   const all = here(), pair = kindOf() !== 'picture' && L.pairs.find((p) => (p.a === S.a || p.b === S.a) && [p.a, p.b].every((id) => all.some((d) => d.id === id)));
   if (all.length < 2) return;
-  set({ b: pair ? (pair.a === S.a ? pair.b : pair.a) : beside(1).id, side: innerWidth < 900 ? 'a' : 'both' });
-  if (innerWidth < 900) say('Tap the picture to go from one to the other');
+  set({ b: pair ? (pair.a === S.a ? pair.b : pair.a) : beside(1).id, side: innerWidth < 900 && !many() ? 'a' : 'both' });
+  if (innerWidth < 900 && !many()) say('Tap the picture to go from one to the other');
 }
 let bleeding;
 function bleedBy(patch, how) {
@@ -430,7 +509,7 @@ async function save() {
 /** What stands on the stage, as a picture. */
 async function shoot() {
   const { behind, snap } = await import('./snap.js'), views = pair.views.filter((v) => !v.root.hidden), c = await snap(views, { ground: behind(views, ground) });
-  give([new File([await blob(c)], `${[now(), S.side === 'both' && find(S.b)].filter(Boolean).map((d) => d.id).join('-')}-${S.screen}${kindOf() === 'picture' ? '' : `-${where().id}`}.png`, { type: 'image/png' })], c.at);
+  give([new File([await blob(c)], `${[now(), S.side === 'both' && find(S.b)].filter(Boolean).map((d) => d.id).join('-')}-${S.screen}${kindOf() === 'picture' || many() ? '' : `-${where().id}`}.png`, { type: 'image/png' })], c.at);
 }
 /** Files are handed over: into the downloads, or on a phone held up to be looked at first, and then to wherever the phone can send them. from: where on the page the picture comes from. */
 let gives = [];
@@ -465,15 +544,30 @@ async function copy(text, done) {
   say(done);
 }
 let sayAt;
-function say(s, ms = Math.max(2400, s.length * 75)) { $('toast').textContent = s; $('toast').classList.add('up'); clearTimeout(sayAt); sayAt = setTimeout(() => $('toast').classList.remove('up'), ms); }
-function pick() {
-  const id = mark(now()), on = S.picks.includes(id);
-  S.picks = on ? S.picks.filter((p) => p !== id) : [...S.picks, id];
+/** or: { words, does }, a button in it for what may have been meant instead. */
+function say(s, ms = Math.max(2400, s.length * 75), or) {
+  const t = $('toast'), hide = () => t.classList.remove('up');
+  t.textContent = s;
+  if (or) t.append(Object.assign(document.createElement('button'), { textContent: or.words, onclick: () => { hide(); or.does(); } }));
+  t.classList.add('up');
+  clearTimeout(sayAt);
+  sayAt = setTimeout(hide, or ? ms + 2600 : ms);
+}
+function picks(all) {
+  S.picks = all;
   localStorage.setItem(`unposted:${L.title}`, JSON.stringify({ picks: S.picks }));
   if (L.keeps) P.keep(S.picks);
   set({});
-  say(on ? 'Taken off your picks' : `Picked: ${called(id)}`);
 }
+/** The star is for the whole post. Of one with several pictures it can be for a single one: "slide 3 of this one, slide 5 of that one". */
+function pick() {
+  const d = now(), id = mark(d), one = `${d.id}/${nth(d) + 1}`, n = S.screen === 'grid' ? 1 : itemOf(d)?.files.length ?? 1, was = [id, n > 1 && one].filter((p) => S.picks.includes(p));
+  if (was.length) { picks(S.picks.filter((p) => !was.includes(p))); return say('Taken off your picks'); }
+  picks([...S.picks, id]);
+  say(`Picked: ${called(id)}`, undefined, n > 1 && kindOf() !== 'picture' ? { words: `Only slide ${nth(d) + 1}`, does: () => { picks([...S.picks.filter((p) => p !== id && p !== one), one]); say(`Picked: ${called(one)}`); } } : null);
+}
+/** The star under one of them, on a strip or a sheet. */
+function pickOne(id) { const on = S.picks.includes(id); picks(on ? S.picks.filter((p) => p !== id) : [...S.picks, id]); say(on ? 'Taken off your picks' : `Picked: ${called(id)}`); }
 /** Pictures and films somebody has chosen, dropped or pasted: in they go, and the first of them is shot into place. */
 async function take(files) {
   if (!files.length) return;
@@ -511,11 +605,11 @@ function hush() { $('says').hidden = true; hushed = true; }
 
 /** The whole of this screen is Instagram's. What is ours (the way back, A and B) goes after a moment, and is there again at every touch. */
 let hides;
-function whole(on) { full = on; if (on) up(false); draw(); ours(); }
-function ours() { document.body.classList.remove('hushed'); clearTimeout(hides); if (full) hides = setTimeout(() => document.body.classList.add('hushed'), 2600); }
-for (const n of ['pointerdown', 'pointermove']) addEventListener(n, () => { if (full) ours(); }, true);
+function whole(on) { S.full = on; if (on) up(false); draw(); ours(); }
+function ours() { document.body.classList.remove('hushed'); clearTimeout(hides); if (S.full) hides = setTimeout(() => document.body.classList.add('hushed'), 2600); }
+for (const n of ['pointerdown', 'pointermove']) addEventListener(n, () => { if (S.full) ours(); }, true);
 /** One step back: from closer to all of it, from the whole screen to the tool. */
-const back = () => (pair.close ? pair.far() : full ? whole(false) : up(false));
+const back = () => (pair.close ? pair.far() : S.full ? whole(false) : up(false));
 
 const ACT = {
   on: (v) => set({ on: v }), frame: () => set({ frame: !S.frame }), chrome: () => set({ chrome: !S.chrome }), dark: (v) => set({ dark: v === 'dark' }), marks: () => set({ marks: !S.marks }),
@@ -526,7 +620,7 @@ const ACT = {
   swipe: async () => { const on = !L.designs.some((d) => d.id === 'swipe'); await P.swipe(on); S.b = ''; S.side = 'a'; await load(); if (on) set({ a: 'swipe' }, true, { ship: true }); else set({}); },
   remove: async () => { const d = now(), n = beside(1); if (S.b) Object.assign(S, { b: '', side: 'a' }); S.a = n.id; await P.remove(d); await load(); set({}, true, { ship: true }); },
   clear: async () => { await P.clear(); Object.assign(S, parse('')); await load(); set({}, true, { ship: true }); },
-  'copy-link': () => copy(location.href, 'The link is copied'), 'copy-picks': () => copy(`My picks: ${S.picks.map(called).join(', ')}\n${location.href}`, 'Your picks are copied'),
+  'copy-link': () => copy(location.origin + link(), 'The link is copied'), 'copy-picks': () => copy(`My picks: ${S.picks.map(called).join(', ')}\n${location.origin + link()}`, 'Your picks are copied'),
 };
 $('inside').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && b.tagName === 'BUTTON') ACT[b.dataset.act]?.(b.dataset.v); });
 $('inside').addEventListener('input', (e) => {
@@ -541,7 +635,12 @@ $('strip').addEventListener('click', (e) => {
   if (b) choose(b.dataset.id, { ship: true });
   else if (e.target.closest('.mine')) ACT.add();
 });
-$('ab').addEventListener('click', (e) => { const b = e.target.closest('[data-side]'); if (b) set({ side: b.dataset.side }); });
+// The thumb can stay where it is: the one that is seen already is as good a place to tap as the other one. It answers the touch, not the lifting.
+const aorb = (e) => { const s = e.target.closest('[data-side]')?.dataset.side; if (!s || s === S.side && s === 'both') return; if (s === 'both' || S.side === 'both') set({ side: s }); else flip(); };
+$('ab').addEventListener('pointerdown', (e) => { if (!e.button) aorb(e); });
+$('ab').addEventListener('click', (e) => { if (e.target.closest('#joined')) join(); else if (!e.detail) aorb(e); });            // no detail: from the keys
+$('fav').addEventListener('click', pick);
+$('by').addEventListener('click', (e) => { const n = Number(e.target.closest('[data-n]')?.dataset.n); if (n) set({ [side()]: beside(n).id }, true, { way: [n, 0] }); });
 $('chip').addEventListener('click', () => { const f = finds.get(now().id); if (f.length === 1) ACT.find(0); else up(true); });
 $('star').addEventListener('click', pick);
 $('compare').addEventListener('click', compare);
@@ -573,22 +672,29 @@ const stage = $('stage');
 let undo = null;                                                                       // takes back what a tap has begun: a second one means something else
 /** Something for a tap, once it is sure to be the only one. */
 const once = (go, unless = () => {}) => { const off = after(SOON, () => { undo = null; go(); }); undo = () => { undo = null; off(); unless(); }; };
+let flipped = 0, run = 0;                                                              // when a tap last went to the other one of two, and how many have done so in a row
+const rhythm = () => performance.now() - flipped < 450;
 const hands = hand(stage, pair, {
   tap(on, view) {
-    const film = on.closest('flick-video');
-    if (S.b && S.side !== 'both') {                                                     // the other one begins to come at once, and comes when no second tap does
+    const film = on.closest('flick-video'), s = on.closest('.swipe');
+    if (many()) {                                                                       // one of all of them: that one in the feed
+      const i = s ? [...s.children].indexOf(on) : -1;
+      if (i >= 0 && i < s.many) once(() => set({ screen: 'home', [ofSide(view.side)]: i, ...(innerWidth < 900 ? { side: view.side } : {}) }));
+    } else if (S.b && S.side !== 'both' && flips()) { flip(); run = rhythm() ? run + 1 : 1; flipped = performance.now(); }
+    else if (S.b && S.side !== 'both') {                                                     // the other one begins to come at once, and comes when no second tap does
       const to = S.side === 'a' ? 'b' : 'a', way = [to === 'b' ? 1 : -1, 0], v = pair.one, begun = v.peek(faceOf(find(S[to])), way), p = { p: 0.06 }, comes = begun && gsap.to(p, { p: 0.2, duration: SOON, ease: 'none', onUpdate: () => v.pull(p.p) });
       once(() => { if (begun) v.let(true, 0.3); set({ side: to }, true, { way, last: 0.34 }); }, () => { if (begun) { comes.kill(); v.let(false); } });
     } else if (film?.paused) { film.play(); undo = () => { undo = null; film.pause(); }; } else if (film) once(() => film.toggle());
     if (!on.closest('.slot')) tuck();
   },
-  twice: () => undo?.(),
+  twice: () => { undo?.(); if (performance.now() - flipped < 800) flip(); flipped = 0; },
+  soon: () => (!S.b || S.side === 'both' || many() || !flips() ? SOON : run > 1 && rhythm() ? 0 : 0.17),              // back and forth as fast as one likes: whoever has begun with that goes on with it, and only two quick ones by themselves are two taps
   beside: (n) => { const d = S.side !== 'both' && L.designs.length > 1 && beside(n); return d ? { face: faceOf(d), take: (way) => set({ [side()]: d.id }, true, { way }) } : null; },
 });
 pair.seen = () => {
   const { close, views } = pair, p = views.filter((v) => !v.root.hidden && v.pane).map((v) => v.pane).sort((a, b) => a.y - b.y || a.x - b.x).at(-1);
   stage.classList.toggle('near', close);
-  $('far').hidden = !close || full;
+  $('far').hidden = !close || S.full;
   if (close && !knows) {
     told = knows = true;
     localStorage.setItem('unposted:closer', 1);
@@ -619,6 +725,11 @@ if (P.own) {
   });
   addEventListener('paste', (e) => { if (e.clipboardData?.files.length) take([...e.clipboardData.files]); });
 }
+// The arrows on a picture, and the stars under those of a strip or a sheet.
+stage.addEventListener('click', (e) => {
+  const a = e.target.closest('.arrow'), n = e.target.closest('.nth'), v = pair.views.find((v) => v.root.contains(e.target));
+  if (a) { pair.leads(v); turn(Number(a.dataset.way), v); } else if (n) pickOne(`${S[v.side]}/${n.dataset.nth}`);
+});
 let tabbed = false;                                                                    // somebody goes from button to button with the keys: then Space is for the button
 addEventListener('pointerdown', (e) => { tabbed = false; if (!e.target.closest('#says')) hush(); }, true);
 
@@ -626,11 +737,14 @@ addEventListener('keydown', (e) => {
   tabbed ||= e.key === 'Tab';
   if (e.target.matches('input, textarea') || e.metaKey || e.ctrlKey || e.altKey || (e.key === ' ' && tabbed && e.target.closest('button, a'))) return;
   const k = e.key.toLowerCase(), all = screens();
-  if (k === 'arrowright' || k === 'arrowdown') step(1);
-  else if (k === 'arrowleft' || k === 'arrowup') step(-1);
+  if (k === 'arrowright') turn(1) || step(1);                                            // through the pictures of a post, when it has several; up and down it is always the next one
+  else if (k === 'arrowleft') turn(-1) || step(-1);
+  else if (k === 'arrowdown') step(1);
+  else if (k === 'arrowup') step(-1);
   else if (k === ' ' && S.b) flip();
   else if (k === 'c') compare();
   else if (k === 'b' && S.b) set({ side: 'both' });
+  else if (k === 'l' && S.b && !$('joined').hidden) join();
   else if (k === 'f') ACT.frame();
   else if (k === 'i') ACT.chrome();
   else if (k === 'd') set({ dark: !dark() });
@@ -642,12 +756,12 @@ addEventListener('keydown', (e) => {
   else return;
   e.preventDefault();
 });
-addEventListener('hashchange', () => { S = parse(location.hash); known(L.designs.length > 0); draw(); panel(); });
+addEventListener('hashchange', () => { clearTimeout(writes); S = parse(location.hash); known(L.designs.length > 0); draw(); panel(); });
 let size = '', wide = 0;
 new ResizeObserver(() => {
   const s = `${innerWidth}x${innerHeight}`, turned = size !== s;
   size = s;
-  if (full || S.on === 'own') draw(); else fit(turned);
+  if (!L.designs.length || !(S.full || S.on === 'own' || many())) fit(turned); else if (drawnFor !== roomy()) draw(turned ? { plain: true } : {});      // these are as large as the stage is
   if (wide !== stage.clientWidth) again();
   wide = stage.clientWidth;
 }).observe(stage);
@@ -672,4 +786,4 @@ load().then(() => {
   const says = L.demo ? 'Put in your own: it stays on this device.' : L.hello;
   if (says && innerWidth < 900 && !$('strip').hidden) setTimeout(() => { if (!hushed && !$('panel').classList.contains('up')) tell(says, $('strip').children[L.demo ? 0 : 1]); }, 1900);
 }).catch((e) => say(e.message));
-Object.assign(window, { unposted: { get state() { return S; }, get list() { return L; }, get finds() { return finds; }, get views() { return pair.views; }, get pair() { return pair; }, set, whole, choose, step } });
+Object.assign(window, { unposted: { get state() { return S; }, get list() { return L; }, get finds() { return finds; }, get views() { return pair.views; }, get pair() { return pair; }, set, whole, choose, step, turn, flip, join } });

@@ -4,6 +4,7 @@
 // The pixels come from the side, under a thumb or between two that are compared; or the ship shoots them, from where it stands on the page.
 
 import { LAST, settle } from './move.js';
+import { index } from './slides.js';
 
 const ACROSS = 11, SPREAD = 0.5, SCATTER = 0.17;                                      // squares in a row; when they come, in shares of the whole
 const BRAND = ['#1F1235', '#8B4FD9', '#F472B6', '#FB923C', '#FBBF24', '#F3EFFC'];      // what the ship shoots, dark to light
@@ -25,7 +26,7 @@ export function seen(el) {
   if (el.tagName === 'IMG') return el.complete && el.naturalWidth ? el : null;
   if (el.tagName === 'CANVAS') return el.width > 1 ? el : null;
   if (el.tagName === 'VIDEO') return el.videoWidth && el.readyState >= 2 ? el : null;
-  if (el.classList.contains('swipe')) return seen(el.children[Math.round(el.scrollLeft / (el.clientWidth || 1))]);
+  if (el.classList.contains('swipe')) return seen(el.children[index(el)]);
   const r = el.shadowRoot, v = r?.querySelector('video'), c = r?.querySelector('.frame > canvas.on');
   if (v?.videoWidth && v.readyState >= 2) return v;
   return c?.width > 1 ? c : seen(r?.querySelector('.frame > img'));

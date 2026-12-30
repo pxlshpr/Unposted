@@ -15,6 +15,8 @@ export const SCREENS = [
   { id: 'story', name: 'Story', shows: 'story', says: 'As a story' },
   { id: 'grid', name: 'Grid', shows: 'post', says: 'On the profile, cut to 3 by 4' },
   { id: 'reel', name: 'Reel', shows: 'reel', says: 'As a reel' },
+  { id: 'strip', name: 'Strip', shows: 'post', many: true, says: 'All pictures of a post side by side, as one long one' },      // these two aren’t Instagram’s: a post of several as a whole
+  { id: 'sheet', name: 'Sheet', shows: 'post', many: true, says: 'All pictures of a post, small, on one page' },
   { id: 'picture', name: 'As it is', shows: 'picture', says: 'Without Instagram: just as it is' },      // what isn't for Instagram: a shirt, a poster. unposted.json says what its tab is called
 ];
 
@@ -73,13 +75,18 @@ const count = (n) => (n ? `<em>${short(n)}</em>` : '');
 const actions = (n) =>
   `<div class="acts"><span>${icon('heart', 25, 'heart')}${count(n.likes)}</span><span>${icon('comment', 25, 'comment')}${count(n.comments)}</span><span>${icon('repost', 25, 'repost')}${count(n.reposts)}</span><span>${icon('send', 25, 'send')}${count(n.sends)}</span><span class="end">${icon('save', 25, 'save')}</span></div>`;
 
-const badge = (c) => (c.media.many > 1 ? `<span class="badge" data-over="the count of pictures">1/${c.media.many}</span>` : '');
+/* ---- A post of several pictures: which one it is, said on the picture for a moment, and in dots. And arrows, which Instagram has on a computer, and we wherever there is a mouse ---- */
+const several = (c, s) => (c.media.many > 1 ? s : ''), dots = (c, cls = '') => several(c, `<div class="dots ${cls}"><span>${'<i></i>'.repeat(c.media.many)}</span></div>`);
+const badge = (c, over = '') => several(c, `<span class="badge"${over}>1/${c.media.many}</span>`), arrow = (way, cls, name, says) => `<button class="arrow ${cls}" data-way="${way}" tabindex="-1" aria-label="${says}">${icon(name, 15)}</button>`;
+const arrows = (c) => several(c, arrow(-1, 'l', 'back', 'The picture before') + arrow(1, 'r', 'next', 'The next picture'));
+/** What lies on the picture of a post, in the feed and opened. */
+const onIt = (c, opened) => (c.kind === 'desktop' ? dots(c, 'inset all') : badge(c, opened ? '' : ' data-over="the count of pictures"') + (opened ? dots(c, c.kind === 'tablet' ? 'inset' : 'below') : '')) + arrows(c);
 
 function card(c) {
   const a = c.account;
   return `<article class="card ours"><div class="head">${face(a, 32, 'ring')}<div class="who"><b data-k="name">${safe(a.name)}</b>${a.place ? `<span>${safe(a.place)}</span>` : ''}</div>${a.followed ? '' : '<span class="btn" data-k="follow">Follow</span>'}${icon('more', 24, 'more')}</div>
-  <div class="pic" data-hero style="aspect-ratio:${c.media.ratio}">${badge(c)}</div>
-  ${c.media.many > 1 ? `<div class="dots">${'<i></i>'.repeat(c.media.many)}</div>` : ''}${actions(c.counts)}
+  <div class="pic" data-hero style="aspect-ratio:${c.media.ratio}">${onIt(c)}</div>
+  ${c.kind === 'desktop' ? '' : dots(c)}${actions(c.counts)}
   <p class="cap" data-k="cap"><b>${safe(a.name)}</b> ${brief(c.caption)}</p><p class="ago">${safe(c.ago)}</p></article>`;
 }
 
@@ -119,10 +126,10 @@ const field = (c, says = 'Add comment…') => `<div class="say" data-k="field"><
 export function opened(c, kind = 'post') {
   const ratio = c.media.ratio;
   if (c.kind === 'desktop')
-    return `<div class="ig opened desktop">${rail(c, 'home')}<div class="page"><div class="box"><div class="pic" data-hero style="aspect-ratio:${ratio}">${badge(c)}</div>
+    return `<div class="ig opened desktop">${rail(c, 'home')}<div class="page"><div class="box"><div class="pic" data-hero style="aspect-ratio:${ratio}">${onIt(c, true)}</div>
     <div class="talk"><div class="head">${face(c.account, 32)}<div class="who"><b data-k="name">${safe(c.account.name)}</b>${c.account.place ? `<span>${safe(c.account.place)}</span>` : ''}</div>${c.account.followed ? '' : '<b class="text" data-k="follow">Follow</b>'}${icon('dots', 24, 'more')}</div>
     <div class="said"><p>${face(c.account, 32, '', '')}<span data-k="cap"><b>${safe(c.account.name)}</b> ${words(c.caption)}</span></p></div>${actions(c.counts)}<p class="ago">${safe(c.ago)}</p>${field(c, 'Add a comment…')}</div></div></div></div>`;
-  const sheet = `<div class="stage"><div class="pic" data-hero style="aspect-ratio:${ratio}"></div></div>`;
+  const sheet = `<div class="stage"><div class="pic" data-hero style="aspect-ratio:${ratio}">${onIt(c, true)}</div></div>`;
   if (c.kind === 'tablet')
     return `<div class="ig opened tablet ${kind}">${status(c, true)}${rail(c, kind === 'reel' ? 'reels' : 'home')}${sheet}<div class="beside">${column(c, kind)}</div>${info(c)}</div>`;
   if (c.wide)
@@ -169,7 +176,7 @@ const aside = (c) =>
   `<aside class="aside"><div>${blurFace(5, 44)}<span><b>you</b><small>Your name</small></span></div><h6>Suggested for you</h6>${[1, 2, 4, 6].map((i) => `<div>${blurFace(i, 44)}<span><b>${NAMES[i]}</b><small>Suggested for you</small></span><em>Follow</em></div>`).join('')}</aside>`;
 
 export function draw(screen, c) {
-  if (screen === 'bare' || screen === 'picture') return `<div class="ig"><div class="pic" data-hero style="position:absolute;inset:0"></div>${screen === 'picture' && c.media.many > 1 ? `<div class="dots own">${'<i></i>'.repeat(c.media.many)}</div>` : ''}</div>`;
+  if (['bare', 'picture', 'strip', 'sheet'].includes(screen)) return `<div class="ig"><div class="pic" data-hero style="position:absolute;inset:0">${screen === 'picture' ? arrows(c) : ''}</div>${screen === 'picture' ? dots(c, 'own all') : ''}</div>`;
   if (screen === 'home') return home(c);
   if (screen === 'grid') return grid(c);
   if (screen === 'story') return story(c);

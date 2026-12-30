@@ -27,6 +27,21 @@ Meta's own advice for story and reel ads: keep the top 14 % (250 of 1920) and th
 - What the feed cuts: a picture is shown from 1.91:1 to 3:4, the shapes Instagram takes (read on several guides, 30 Dec 2026); what is taller loses its
   top and its foot. A film is cut at 4:5. **That one is not seen**: nobody writes how much of a 9:16 reel the feed leaves.
 
+## Several pictures in one post
+
+Nobody has measured these for us yet: a recording of somebody swiping through ten pictures, frame by frame, would settle most of it.
+
+- **The swipe** is the browser's own (`scroll-snap`), one picture a swipe. On an iPhone that is the same scrolling Instagram's app is built on, so the way it
+  follows, settles and gives way at the ends should be very close. **Felt, not measured**: Instagram may let it settle a little faster.
+- **The count** ("3/10") on the picture, 14 from its top and right, white on black glass; it goes after a little over two seconds and comes back with
+  the next swipe. **From memory**: the place and the look are sure, the seconds aren't.
+- **The dots** under the picture, in the middle, 6 across and 10 apart, the one that is seen blue. Up to five all have the same size. Of more there are three
+  large ones, then one of two thirds and one of a third on either side, and the row moves when the seen one gets to its edge. That rule is read off two
+  copies people have made of Instagram's (ISPageControl and InstaDotView, which differ in how many are large). **Not measured.**
+- **An opened post** has the same count, and dots under the picture in white. **A guess**: no picture of one has been seen.
+- **In a browser on a computer**: dots on the picture, all of one size, and round white arrows, no count. **From memory.**
+- A post takes up to 20 pictures since August 2024. All of them get the shape of the first; here too.
+
 ## A photo post opened from a link, a message or the grid (B)
 
 - It fills the screen on black, the picture in the middle; a bar for a comment stands at the foot, 83 high, with a field 48 high and 16 in.

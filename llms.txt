@@ -67,13 +67,24 @@ With `designs`, only those are shown, in that order. One whose files are found b
 Everything stands behind the `#`, and only what differs from an iPhone with the first design in the feed has to be there.
 
 - `a`: a design's id. `b`: another one. `v`: `a`, `b` or `both`, which of them is seen
-- `s`: `home` (in the feed, as it is without it), `post` (opened from a link), `story`, `grid`, `reel`; `picture`, what isn't for Instagram
+- `i`: which picture of a post with several, from 1: `i=4`
+- `s`: `home` (in the feed, as it is without it), `post` (opened from a link), `story`, `grid`, `reel`; `strip`, all pictures of a post in a row as one; `sheet`, all of them small on one page; `picture`, what isn't for Instagram
 - `on`: `iphone`, `iphone-max`, `iphone-small`, `android`, `duo` (iPhone Duo, closed), `duo-open`, `duo-tall` (open, held upright), `tablet`, `tablet-tall`, `desktop`
 - `t`: `light` or `dark`. Without it the page goes by the reader's own device
-- `marks=1`: marks on what gets covered. `insta=0`: without Instagram's screen. `frame=0`: without the device
+- `full=1`: Instagram fills the phone it is looked at on, and the post is as large as it will really be. `marks=1`: marks on what gets covered, and on a strip a line at every cut. `insta=0`: without Instagram's screen. `frame=0`: without the device
 - `bleed=tide/post:8:edge`: 8 % of room around this design's post, made of its own edge (`edge`, `mirror`, `colour` or `blur`)
 
 Two designs beside each other as stories: `#a=tide&b=seven&v=both&s=story`.
+
+## A post to swipe through
+
+A post takes up to 20 pictures, all of one shape (the first one's). Drawn as one long picture and cut into slides, with things that run across the cuts, it pulls the thumb on: a strip.
+
+- Draw it at 1080 x 1440 (3:4) or 1080 x 1350 (4:5) a slide, and cut at exactly every 1080 pixels. Put the slides into a folder of their own as `01.png`, `02.png` …, or list them in `post` in unposted.json.
+- Look at all of it yourself: `--picture strip.png --view "a=three&s=strip&marks=1"`. The cuts are marked.
+- On a phone give them `#a=three&full=1`: edge to edge, swiped with the thumb, which is how it has to be judged.
+- One strip against another: `#a=three&b=tide&full=1`. A tap on the picture goes from one to the other at the same slide, and nothing else moves. Side by side: `v=both`. As two long strips, one above the other: `s=strip&v=both`.
+- They can pick single slides: under each one in `s=strip` and `s=sheet` is a star. That comes back as `three/2`.
 
 ## Pictures
 

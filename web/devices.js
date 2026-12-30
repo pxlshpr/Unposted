@@ -31,7 +31,8 @@ export function outside(d, framed) {
 /**
  * A device as numbers, so that one can turn into another: { long, on }. `long` is in points from the screen's top left: the screen (w, h, r), the
  * body around it (left, top, right, foot thick, R its corner), what stands in the screen or over it (cx, cy its middle, cw, ch, cr), five
- * keys (k0y its middle, k0h). `on` says how much of a part is there, 0 to 1. A part that a device doesn't have still says where it would go.
+ * keys (k0y its middle, k0h). `on` says how much of a part is there, 0 to 1; air is how much of it is no device at all, and throws no shadow. A part that a
+ * device doesn't have still says where it would go.
  */
 export function shape(d, framed) {
   const e = framed ? d.edge : 0, desk = framed && d.cut === 'browser', old = framed && d.cut === 'button', H = d.h + e * 2, mid = d.w / 2;
@@ -44,7 +45,7 @@ export function shape(d, framed) {
   const long = { w: d.w, h: d.h, r: framed ? d.corner : d.kind === 'phone' ? Math.min(d.corner, 44) : 0,
     left: e, top: old ? 104 : desk ? e + BAR : e, right: e, foot: old ? 104 : e, R: !framed ? 0 : old ? 54 : desk ? 24 : d.corner + e, cx, cy, cw, ch, cr };
   if (!framed) long.R = long.r;
-  const on = { body: framed ? 1 : 0, hair: framed ? 0 : 1, desk: desk ? 1 : 0, press: old ? 1 : 0, foldv: framed && d.fold === 'v' ? 1 : 0, foldh: framed && d.fold === 'h' ? 1 : 0 };
+  const on = { body: framed ? 1 : 0, hair: framed || d.air ? 0 : 1, air: d.air ? 1 : 0, desk: desk ? 1 : 0, press: old ? 1 : 0, foldv: framed && d.fold === 'v' ? 1 : 0, foldh: framed && d.fold === 'h' ? 1 : 0 };
   for (let i = 0; i < 5; i++) {
     const k = keys[i];
     if (k) { long[`k${i}y`] = k[0] - e; long[`k${i}h`] = k[1]; }

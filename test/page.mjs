@@ -3,6 +3,7 @@
 //
 //   node test/page.mjs                  all of it, about a minute an engine
 //   node test/page.mjs webkit cold a_visitor   one engine, and only the checks whose names begin like this
+//   node test/page.mjs firefox 2/3             the second third of them: so several can run side by side
 //   SLOW=6 node test/page.mjs chromium         as on a computer six times as slow (Chrome only)
 //
 // It needs playwright-core and its browsers (npx playwright-core install webkit chromium firefox). PLAYWRIGHT says where it is when it isn't here.
@@ -17,7 +18,7 @@ import { serve } from '../lib/serve.mjs';
 import { write } from '../lib/write.mjs';
 
 const pw = await import(process.env.PLAYWRIGHT ?? 'playwright-core').then((m) => m.default ?? m), here = fileURLToPath(new URL('..', import.meta.url)), BAKERY = join(here, 'examples/bakery');
-const words = process.argv.slice(2), ENGINES = ['webkit', 'chromium', 'firefox'], engines = ENGINES.filter((e) => !ENGINES.some((x) => words.includes(x)) || words.includes(e)), only = words.filter((w) => !ENGINES.includes(w)).map((w) => w.replaceAll('_', ' '));
+const words = process.argv.slice(2), ENGINES = ['webkit', 'chromium', 'firefox'], engines = ENGINES.filter((e) => !ENGINES.some((x) => words.includes(x)) || words.includes(e)), [part, parts] = (words.find((w) => /^\d+\/\d+$/.test(w)) ?? '1/1').split('/').map(Number), only = words.filter((w) => !ENGINES.includes(w) && !/^\d+\/\d+$/.test(w)).map((w) => w.replaceAll('_', ' '));
 const PHONE = { viewport: { width: 402, height: 760 }, deviceScaleFactor: 2, hasTouch: true }, WIDE = { viewport: { width: 1300, height: 800 } }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const SLOW = Number(process.env.SLOW) || 1, LIMIT = 8000 * Math.max(SLOW, process.env.CI ? 4 : 1);           // how long anything may take: GitHub's computers are slow ones
 
@@ -54,17 +55,21 @@ const IN = (slow) => {
   addEventListener('unhandledrejection', (e) => __bad.push(String(e.reason?.stack ?? e.reason)));
   window.views = () => window.unposted?.views ?? window.about?.stage.views;
   // until nothing moves: four times in a row, with a picture drawn in between, for a slow computer may need longer for one than that takes
-  window.rest = async (ms = 900) => { for (let end = performance.now() + ms * 4 * slow, still = 0, was = ''; performance.now() < end && still < 4; ) { await new Promise((r) => setTimeout(r, 50)); await new Promise((r) => requestAnimationFrame(r)); still = views() && !views().some((v) => v.body.going || v.lens.going || v.pixels.on || v.layers.length > 1) && was === (was = JSON.stringify(window.unposted?.pair.near.at ?? '')) ? still + 1 : 0; } };
+  window.rest = async (ms = 900) => { for (let end = performance.now() + ms * 4 * slow, still = 0, was = ''; performance.now() < end && still < 4; ) { await new Promise((r) => setTimeout(r, 50)); await new Promise((r) => requestAnimationFrame(r)); still = views() && !views().some((v) => v.body.going || v.lens.going || v.pixels.on || v.layers.length > 1 || v.swipe?.goes != null || v.swipe?.follows) && was === (was = JSON.stringify(window.unposted?.pair.near.at ?? '')) ? still + 1 : 0; } };
   window.lies = () => views().filter((v) => !v.root.hidden).map((v) => { const a = v.body.at, s = document.getElementById('stage').getBoundingClientRect(); return { x: a.x - a.left, y: a.y - a.top, r: a.x + a.w + a.right, b: a.y + a.h + a.foot, W: s.width, H: s.height, layers: v.layers.length, dev: v.dev.id, k: a.w / v.layer.w }; });
 };
 const there = (p) => p.waitForFunction(() => (window.about || window.unposted?.list?.designs?.length) && document.querySelector('.slot .media, .slot .swipe'), null, { timeout: LIMIT * 2 }), ready = (p) => there(p).then(() => p.evaluate(() => rest()));
 // fingers on the stage: finger('pointerdown', x, y, which), and one that goes from there to there in so many milliseconds
 const FINGERS = () => {
   const on = {}, stage = document.getElementById('stage');
-  window.finger = (type, x, y, n = 1) => {
+  window.finger = (type, x, y, n = 1, t) => {
     if (type === 'pointerdown') on[n] = document.elementFromPoint(x, y);
-    (on[n]?.isConnected ? on[n] : stage).dispatchEvent(new PointerEvent(type, { pointerId: n, isPrimary: n === 1, bubbles: true, cancelable: true, clientX: x, clientY: y, button: type === 'pointermove' ? -1 : 0, pointerType: 'touch' }));
+    const e = new PointerEvent(type, { pointerId: n, isPrimary: n === 1, bubbles: true, cancelable: true, clientX: x, clientY: y, button: type === 'pointermove' ? -1 : 0, pointerType: 'touch' });
+    if (t) Object.defineProperty(e, 'timeStamp', { value: t });
+    (on[n]?.isConnected ? on[n] : stage).dispatchEvent(e);
   };
+  // two taps or more, so many milliseconds from one to the next, whatever else the computer has to do
+  window.taps = (x, y, ...gaps) => { let t = performance.now(); for (const gap of [0, ...(gaps.length ? gaps : [110])]) { t += gap; finger('pointerdown', x, y, 1, t); finger('pointerup', x, y, 1, (t += 60)); } };
   window.pull = async ([x, y], [a, b], ms = 160) => { finger('pointerdown', x, y); for (let i = 1; i <= 8; i++) { await new Promise((r) => setTimeout(r, ms / 8)); finger('pointermove', x + ((a - x) * i) / 8, y + ((b - y) * i) / 8); } finger('pointerup', a, b); };
   window.near = () => { const { z, x, y } = unposted.pair.near.at; return { z, x, y, close: unposted.pair.close }; };
   // where on the page a spot of a view's screen is seen, in shares of the screen
@@ -114,13 +119,13 @@ const CHECKS = {
   },
 
   async 'the whole of a phone’s own screen: no clock of ours on it, and the way back at a touch'({ open }) {
-    const p = await open(`${TOOL}#a=tide&b=seven`, PHONE), ours = () => p.evaluate(() => [...document.querySelectorAll('#back, .ab')].map((e) => Math.round(getComputedStyle(e).opacity * 100)));
+    const p = await open(`${TOOL}#a=tide&b=seven`, PHONE), ours = () => p.evaluate(() => [...document.querySelectorAll('#back, #fav, #ab')].map((e) => Math.round(getComputedStyle(e).opacity * 100)));
     await p.tap('#full');
     await p.evaluate(() => rest());
     assert.deepEqual(await p.evaluate(() => { const v = views()[0], { x, y, w, h } = v.body.at; return [[x, y, w, h].map(Math.round), !!v.layer.el.querySelector('.status'), Math.round(v.layer.el.querySelector('.card.ours').getBoundingClientRect().top)]; }), [[0, 0, 402, 760], false, 0]);
-    assert.deepEqual(await ours(), [100, 100]);
+    assert.deepEqual(await ours(), [100, 100, 100]);
     await p.waitForFunction(() => getComputedStyle(document.getElementById('back')).opacity === '0');
-    assert.deepEqual(await ours(), [0, 0]);
+    assert.deepEqual(await ours(), [0, 0, 0]);
     await p.touchscreen.tap(200, 300);                                                   // the picture: the other one of the two, and what is ours is there again
     await p.waitForFunction(() => getComputedStyle(document.getElementById('back')).opacity === '1' && unposted.state.side === 'b');
     await p.tap('#back');
@@ -196,7 +201,9 @@ const CHECKS = {
   async 'the keys do what the reference says'({ open }) {
     const p = await open(TOOL, WIDE), after = async (...keys) => { for (const k of keys) await p.keyboard.press(k); return state(p); }, is = async (keys, want) => { const s = await after(...keys); assert.deepEqual(Object.fromEntries(Object.keys(want).map((k) => [k, s[k]])), want, keys.join(' ')); };
     await is(['ArrowRight'], { a: 'seven' });
-    await is(['ArrowRight', 'ArrowLeft', 'ArrowLeft'], { a: 'tide' });
+    await is(['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight'], { a: 'three', i: 2 });    // a post of three: through its pictures, and no further
+    await is(['ArrowDown', 'ArrowUp', 'ArrowUp', 'ArrowUp'], { a: 'tide', i: 2 });
+    await is(['ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowLeft', 'ArrowUp', 'ArrowUp'], { a: 'tide', i: 0 });
     await is(['c'], { a: 'tide', b: 'seven', side: 'both' });
     await is(['Space'], { side: 'a' });
     await is(['Space'], { side: 'b' });
@@ -312,8 +319,8 @@ const CHECKS = {
     await p.waitForFunction(() => unposted.state.side === 'b');
     await p.evaluate(() => rest());
     assert.deepEqual(await p.evaluate(() => near()), one);
-    await p.touchscreen.tap(200, 300);                                                   // two taps: closer or back, and it stays the one that was looked at
-    await p.touchscreen.tap(200, 300);
+    await wait(500);
+    await p.evaluate(() => taps(200, 300));                                               // two taps: closer or back, and it stays the one that was looked at
     await p.evaluate(() => rest());
     assert.deepEqual([(await p.evaluate(() => near())).close, (await state(p)).side, await p.evaluate(() => unposted.views[0].face.id.includes('seven'))], [false, 'b', true]);
   },
@@ -392,7 +399,7 @@ const CHECKS = {
     await p.tap('#shut');
     // several pictures of one thing, and its dots
     a = await go('#strip [data-id="sign"]');
-    assert.equal(a.note, '2 pictures, 1080 × 1350');
+    assert.equal(a.note, '1 of 2 · Picture, 1080 × 1350');
     const dots = () => p.evaluate(() => [...document.querySelectorAll('.slot:not([hidden]) .dots.own i')].map((i) => i.className).join('|'));
     assert.equal(await dots(), 'on|');
     await p.evaluate(async () => { const s = document.querySelector('.slot:not([hidden]) .swipe'); s.scrollLeft = s.clientWidth; await new Promise((r) => setTimeout(r, 300)); });
@@ -437,8 +444,7 @@ const CHECKS = {
     for (const how of [{ gone: true }, { reducedMotion: 'reduce' }]) {
       const q = await open(`${TOOL}#a=tide&b=seven`, { ...PHONE, ...how });
       await q.evaluate(FINGERS);
-      await q.touchscreen.tap(200, 300);
-      await q.touchscreen.tap(200, 300);
+      await q.evaluate(() => taps(200, 300));
       assert.deepEqual([await q.evaluate(() => near().z), (await state(q)).side], [2.4, 'a']);
       await q.evaluate(() => pull([200, 300], [150, 260]));
       assert.ok((await q.evaluate(() => near())).x < 1);
@@ -539,7 +545,7 @@ const CHECKS = {
     const p = await open(TOOL, { ...PHONE, slow: /-story\.png/ }), row = () => p.evaluate(() => [...document.querySelectorAll('#strip .shot img')].map((i) => i.getAttribute('src')));
     await p.waitForFunction(() => [...document.querySelectorAll('#strip .shot img')].every((i) => i.getAttribute('src')));
     const were = await row();
-    assert.equal(were.length, 3);
+    assert.equal(were.length, 4);
     assert.equal(await p.evaluate(async () => { unposted.set({ screen: 'story' }); let none = 0; for (const t = performance.now(); performance.now() - t < 500; await new Promise((r) => requestAnimationFrame(r))) none += [...document.querySelectorAll('#strip .shot img')].filter((i) => !i.getAttribute('src')).length; return none; }), 0);
     await p.waitForFunction((a) => [...document.querySelectorAll('#strip .shot img')].slice(0, 2).every((i, n) => i.getAttribute('src') && i.getAttribute('src') !== a[n]), were);
   },
@@ -551,6 +557,171 @@ const CHECKS = {
     assert.deepEqual(await on(), [1, 3]);
     await p.evaluate(() => { unposted.set({ on: 'android' }); return rest(); });
     assert.deepEqual(await on(), [1, 3], engine);
+  },
+
+  async 'a post of several: one at a time, in the address, and kept through every change'({ open, engine }) {
+    const p = await open(`${TOOL}#a=night&i=4`, PHONE), now = () => p.evaluate(async () => { await rest(); const v = views()[0], s = v.swipe, h = v.layer.hero; return { i: unposted.state.i, at: s && Math.round((s.scrollLeft / s.clientWidth) * 100) / 100, count: h.querySelector('.badge')?.textContent, on: [...v.layer.el.querySelectorAll('.card.ours .dots i')].findIndex((e) => e.classList.contains('on')), a: unposted.state.a }; });
+    const is = async (i, more = {}) => { const n = await now(); assert.deepEqual({ i: n.i, at: n.at, count: n.count, ...Object.fromEntries(Object.keys(more).map((k) => [k, n[k]])) }, { i, at: i, count: `${i + 1}/10`, ...more }); };
+    await is(3, { on: 3, a: 'night' });
+    assert.match(await p.evaluate(() => document.getElementById('note').textContent), /^4 of 10 · /);
+    // it is the browser that swipes: one at a time, and nothing of ours is in its way
+    assert.deepEqual(await p.evaluate(() => { const s = views()[0].swipe, c = getComputedStyle(s); return [c.scrollSnapType, getComputedStyle(s.firstElementChild).scrollSnapStop, c.overflowX, s.style.cssText]; }), ['x mandatory', 'always', 'auto', '']);
+    await p.waitForFunction(() => [...views()[0].swipe.children].every((i) => i.there));          // every one of them, before a thumb gets there
+    await p.evaluate(() => { const s = views()[0].swipe; s.scrollLeft = s.clientWidth * 4; });
+    await p.waitForFunction(() => unposted.state.i === 4 && location.hash === '#a=night&i=5');
+    for (const what of [{ on: 'android' }, { dark: true }, { screen: 'post' }, { on: 'iphone', screen: 'home' }, { frame: false }, { chrome: false }, { frame: true, chrome: true }]) { await p.evaluate((w) => unposted.set(w), what); if (what.chrome === false) assert.deepEqual(await now().then((n) => [n.i, n.at]), [4, 4]); else await is(4, { a: 'night' }); }
+    for (const what of [{ screen: 'grid' }, { screen: 'story' }, { a: 'seven', screen: 'home' }]) { await p.evaluate((w) => unposted.set(w), what); await p.evaluate(() => rest()); }
+    await p.evaluate(() => unposted.set({ a: 'three' }));
+    assert.deepEqual(await now().then((n) => [n.i, n.at, n.count]), [4, 2, '3/3'], 'the last one, of a post with fewer');
+    await p.evaluate(() => unposted.set({ a: 'night' }));
+    await is(4, { on: 4 });
+    // Instagram's dots: three large ones, smaller to the ends, and never more than seven
+    const large = () => p.evaluate(async () => { await rest(); await new Promise((r) => setTimeout(r, 300)); return [...views()[0].layer.el.querySelectorAll('.card.ours .dots i')].map((e) => Math.round(new DOMMatrix(getComputedStyle(e).transform).a * 100)); });
+    assert.deepEqual(await large(), [33, 66, 100, 100, 100, 66, 33, 0, 0, 0]);
+    await p.evaluate(() => unposted.set({ i: 0 }));
+    assert.deepEqual(await large(), [100, 100, 100, 66, 33, 0, 0, 0, 0, 0]);
+    // the count goes after a moment, and is there again as soon as it is swiped
+    await p.waitForFunction(() => getComputedStyle(views()[0].layer.hero.querySelector('.badge')).opacity === '0');
+    await p.evaluate(() => { const s = views()[0].swipe; s.scrollLeft = s.clientWidth; });
+    await p.waitForFunction(() => { const b = views()[0].layer.hero.querySelector('.badge'); return getComputedStyle(b).opacity === '1' && b.textContent === '2/10'; });
+    if (engine !== 'chromium') return;
+    const chrome = await p.context().newCDPSession(p), fling = (xDistance, speed) => chrome.send('Input.synthesizeScrollGesture', { x: 200, y: 300, xDistance, speed, gestureSourceType: 'touch', preventFling: false });
+    await p.evaluate(() => { unposted.set({ i: 3 }); return rest(); });
+    await fling(-260, 6000);
+    await wait(900);
+    if ((await now()).i === 3) return 'this Chrome scrolls nothing by itself';
+    await is(4);
+    await fling(120, 2400);
+    await wait(900);
+    await is(3);
+  },
+
+  async 'with a mouse: the arrows on the picture, a pull, and the ends give way'({ open }) {
+    const p = await open(`${TOOL}#a=night`, WIDE), at = () => p.evaluate(async () => { await rest(); await new Promise((r) => setTimeout(r, 60)); const v = views()[0], s = v.swipe; return [unposted.state.i, Math.round((s.scrollLeft / s.clientWidth) * 100) / 100, s.style.translate, s.classList.contains('led')]; }), drag = async (dx, steps = 8, slow = 12) => { const b = await p.evaluate(() => { const r = views()[0].flight.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); await p.mouse.move(...b); await p.mouse.down(); for (let i = 1; i <= steps; i++) { await p.mouse.move(b[0] + (dx * i) / steps, b[1]); await wait(slow); } const mid = await p.evaluate(() => { const s = views()[0].swipe; return [s.scrollLeft, parseFloat(s.style.translate) || 0]; }); await p.mouse.up(); return mid; };
+    const [far] = await drag(-220);
+    assert.ok(far > 200, `it goes along with the mouse: ${far}`);
+    assert.deepEqual(await at(), [1, 1, '', false]);
+    await drag(-14, 4, 60);
+    assert.deepEqual(await at(), [1, 1, '', false], 'pulled a little, it stays');
+    await drag(220);
+    await at();
+    const [, over] = await drag(120, 6, 20);
+    assert.ok(over > 10 && over < 120, `beyond the first it gives way: ${over}`);
+    assert.deepEqual(await at(), [0, 0, '', false]);
+    const seen = async () => { await p.mouse.move(700 + Math.random() * 9, 400); return p.evaluate(() => [...views()[0].layer.hero.querySelectorAll('.arrow')].map((a) => !a.hidden && getComputedStyle(a).visibility === 'visible')); };
+    assert.deepEqual(await seen(), [false, true], 'over the picture there are arrows, as far as there is somewhere to go');
+    await p.click('#a .pic .arrow.r');
+    await p.click('#a .pic .arrow.r');
+    assert.deepEqual(await at(), [2, 2, '', false]);
+    assert.deepEqual(await seen(), [true, true]);
+    await p.evaluate(() => { unposted.set({ on: 'desktop' }); return rest(); });
+    assert.deepEqual(await p.evaluate(() => { const h = views()[0].layer.hero; return [!!h.querySelector('.badge'), h.querySelectorAll('.dots i').length]; }), [false, 10], 'on a computer Instagram has dots on the picture, and no count');
+  },
+
+  async 'from one of two to the other: at once, the same picture, and nothing moves'({ open }) {
+    const p = await open(`${TOOL}#a=night&b=three&i=2`, PHONE), look = () => p.evaluate(() => { const v = views()[0], s = v.swipe; return { side: unposted.state.side, many: s.many, at: Math.round(s.scrollLeft / s.clientWidth), pixels: v.pixels.on, layers: v.layers.length, words: v.layer.el.querySelector('.cap').textContent.includes('begins on Saturday'), name: document.getElementById('name').textContent, moves: gsap.globalTimeline.getChildren(true, true, false).filter((t) => t.isActive() && !('on' in (t.targets()[0] ?? {}))).length }; });
+    await p.waitForFunction(() => views()[0].below);
+    await p.evaluate(() => { const v = views()[0]; v.layer.el.kept = true; v.layer.el.querySelector('.scroll').scrollTop = 40; });
+    await p.touchscreen.tap(200, 320);
+    assert.deepEqual(await look(), { side: 'b', many: 3, at: 1, pixels: false, layers: 1, words: false, name: 'Three loaves', moves: 0 });
+    assert.deepEqual(await p.evaluate(() => { const v = views()[0]; return [v.layer.el.kept, v.layer.el.querySelector('.scroll').scrollTop]; }), [true, 40], 'the very same screen, where it was');
+    await wait(330);
+    await p.touchscreen.tap(200, 320);
+    assert.deepEqual(await look(), { side: 'a', many: 10, at: 1, pixels: false, layers: 1, words: true, name: 'Saturday night', moves: 0 });
+    // the thumb stays where it is: the same button goes back and forth, as often and as fast as one likes
+    const b = await p.evaluate(() => { const r = document.querySelector('#ab [data-side="b"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    for (let i = 0; i < 121; i++) await p.evaluate(([x, y]) => document.elementFromPoint(x, y).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, pointerId: 1, clientX: x, clientY: y, button: 0 })), b);
+    assert.equal((await look()).side, 'b');
+    await p.waitForFunction(() => location.hash === '#a=night&b=three&v=b&i=2');
+    // swiped there, and the other one is at the same picture
+    await p.evaluate(() => { const s = views()[0].swipe; s.scrollLeft = s.clientWidth * 2; });
+    await p.waitForFunction(() => unposted.state.i === 2);
+    await p.evaluate(() => unposted.flip());
+    assert.deepEqual(await look().then((l) => [l.side, l.at]), ['a', 2]);
+    // two quick taps bring it closer, and it is still the one it was
+    await p.evaluate(() => rest());
+    await p.evaluate(FINGERS);
+    await wait(500);
+    await p.evaluate(() => { taps(200, 320); return rest(); });
+    assert.deepEqual(await p.evaluate(() => [unposted.state.side, unposted.pair.close]), ['a', true]);
+    // but whoever goes back and forth goes on with it, however quickly
+    await p.evaluate(async () => { unposted.pair.far(); await rest(); await new Promise((r) => setTimeout(r, 500)); taps(200, 320, 250, 60, 60, 60, 60, 60, 60, 60, 60); await rest(); });
+    assert.deepEqual(await p.evaluate(() => [unposted.state.side, unposted.pair.close]), ['a', false], 'ten taps, ten times the other one');
+  },
+
+  async 'both together: swiped as one, let go of each other, and joined again'({ open }) {
+    const p = await open(`${TOOL}#a=night&b=three&v=both&i=2`, WIDE), at = () => p.evaluate(async () => { await rest(); await new Promise((r) => setTimeout(r, 260)); return [...views().sort((a, b) => a.side.localeCompare(b.side)).map((v) => Math.round((v.swipe.scrollLeft / v.swipe.clientWidth) * 100) / 100), unposted.state.i, unposted.state.j]; });
+    const swipe = (side, to) => p.evaluate(([side, to]) => { const v = views().find((v) => v.side === side), s = v.swipe; unposted.pair.leads(v); s.scrollLeft = s.clientWidth * to; }, [side, to]);
+    assert.deepEqual(await at(), [1, 1, 1, null]);
+    await swipe('a', 2);
+    assert.deepEqual(await at(), [2, 2, 2, null]);
+    await swipe('b', 0);
+    assert.deepEqual(await at(), [0, 0, 0, null], 'whichever has the finger on it leads');
+    // half way the other one is half way too
+    assert.deepEqual(await p.evaluate(async () => { const [a, b] = views(); unposted.pair.leads(a); a.swipe.classList.add('led'); a.swipe.scrollLeft = a.swipe.clientWidth * 0.5; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); const x = [a, b].map((v) => Math.round((v.swipe.scrollLeft / v.swipe.clientWidth) * 10) / 10); a.swipe.classList.remove('led'); a.swipe.scrollLeft = 0; return x; }), [0.5, 0.5]);
+    await p.waitForFunction(() => unposted.state.i === 0);
+    assert.deepEqual(await at(), [0, 0, 0, null]);
+    await p.keyboard.press('ArrowRight');
+    assert.deepEqual(await at(), [1, 1, 1, null]);
+    await p.click('#joined');
+    await swipe('b', 2);
+    assert.deepEqual(await at(), [1, 2, 1, 2]);
+    await p.waitForFunction(() => location.hash === '#a=night&b=three&v=both&i=2,3');
+    await swipe('a', 6);
+    assert.deepEqual(await at(), [6, 2, 6, 2]);
+    await p.evaluate(() => unposted.flip());                                             // from both of them this is A by itself
+    await p.evaluate(() => { unposted.set({ side: 'b' }); return rest(); });
+    assert.deepEqual(await p.evaluate(() => { const s = views()[0].swipe; return [s.many, Math.round(s.scrollLeft / s.clientWidth)]; }), [3, 2], 'each keeps its own');
+    await p.click('#joined');
+    assert.deepEqual(await p.evaluate(() => [unposted.state.i, unposted.state.j, unposted.state.side]), [2, null, 'b'], 'and joined, both are where the one is that is seen');
+  },
+
+  async 'a strip and a sheet: all of them at once, and from there to any one'({ open }) {
+    const p = await open(`${TOOL}#a=night&i=4&s=strip`, PHONE), tabs = () => p.evaluate(() => [...document.querySelectorAll('#screens button')].map((b) => b.textContent).join()), tap = async (sel) => { const b = await p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel); await p.touchscreen.tap(...b); await wait(420); await p.evaluate(() => rest()); };
+    assert.equal(await tabs(), 'Feed,Opened,Story,Grid,Reel,Strip,Sheet');
+    const lies = () => p.evaluate(() => { const v = views()[0], s = v.swipe, r = s.getBoundingClientRect(), all = [...s.children].slice(0, 10).map((e) => e.getBoundingClientRect()); return { wide: [Math.round(r.left), Math.round(r.right)], gaps: all.slice(1).map((b, i) => Math.round((b.left - all[i].right) * 100) / 100), mid: Math.round(all[unposted.state.i].left + all[unposted.state.i].width / 2), many: all.filter((b) => b.left < innerWidth && b.right > 0).length, whole: all.map((b) => b.width / b.height).every((x) => Math.abs(x - 0.75) < 0.01) }; });
+    assert.deepEqual(await lies(), { wide: [0, 402], gaps: Array(9).fill(0), mid: 201, many: 3, whole: true }, 'from edge to edge, nothing between two of them, the fourth in the middle');
+    await p.evaluate(() => { const v = views()[0].swipe; v.scrollLeft = 1400; });
+    await p.waitForFunction(() => unposted.state.i === 6 && location.hash === '#a=night&s=strip&i=7');
+    assert.equal(await p.evaluate(() => views()[0].swipe.scrollLeft), 1400, 'it stays where it is left');
+    // closer: a finger pushes it along, further than its window is
+    await p.evaluate(FINGERS);
+    await p.evaluate(async () => { unposted.set({ i: 3 }); await rest(); unposted.pair.look({ z: 2, x: 0, y: 0 }, { plain: true }); });
+    const x = await p.evaluate(async () => { const s = views()[0].swipe, was = s.scrollLeft; for (let i = 0; i < 4; i++) { await pull([350, 300], [50, 300], 90); await rest(); } return [was, s.scrollLeft, unposted.pair.close]; });
+    assert.ok(x[1] > x[0] + 500 && x[2], `pushed along: ${x}`);
+    await p.evaluate(async () => { unposted.pair.far(); await rest(); });
+    assert.ok(Math.abs((await p.evaluate(() => views()[0].swipe.scrollLeft)) - x[1]) < 2, 'and seen whole again it is where it was pushed to');
+    // a tap opens that one in the feed, also one at the edge
+    await p.evaluate(() => { unposted.set({ i: 3 }); return rest(); });
+    const right = await p.evaluate(() => { const r = views()[0].swipe.children[4].getBoundingClientRect(); return [r.left + 30, r.top + 80]; });
+    await p.touchscreen.tap(...right);
+    await wait(420);
+    assert.deepEqual(await p.evaluate(async () => { await rest(); const s = views()[0].swipe; return [unposted.state.screen, unposted.state.i, Math.round(s.scrollLeft / s.clientWidth), s.className, s.children[0].style.cssText]; }), ['home', 4, 4, 'swipe', '']);
+    // a sheet: all ten on one page, with a star for each
+    await p.keyboard.press('7');
+    await p.evaluate(() => rest());
+    assert.deepEqual(await p.evaluate(() => { const s = document.getElementById('stage').getBoundingClientRect(), all = [...views()[0].swipe.children].slice(0, 20).map((e) => e.getBoundingClientRect()); return [all.length, all.every((b) => b.left >= s.left && b.right <= s.right + 0.5 && b.top >= s.top && b.bottom <= s.bottom + 0.5 && b.width > 40), views()[0].swipe.querySelector('.now').textContent]; }), [20, true, '5']);
+    await tap('#a .nth[data-nth="3"]');
+    await tap('#a .nth[data-nth="8"]');
+    assert.deepEqual(await p.evaluate(() => [unposted.state.picks, document.querySelectorAll('#a .nth.on').length, document.getElementById('toast').textContent, unposted.state.screen]), [['night/3', 'night/8'], 2, 'Picked: Saturday night (slide 8)', 'sheet']);
+    await tap('#a .swipe > :nth-child(9)');
+    assert.deepEqual(await p.evaluate(() => [unposted.state.screen, unposted.state.i]), ['home', 8]);
+    // the star over the post is for all of it, and a moment later may be for this one alone
+    await tap('#star');
+    assert.deepEqual(await p.evaluate(() => [unposted.state.picks.at(-1), document.querySelector('#toast button').textContent]), ['night', 'Only slide 9']);
+    await tap('#toast button');
+    assert.deepEqual((await state(p)).picks, ['night/3', 'night/8', 'night/9']);
+    // two strips, one above the other, moved as one; and what has only one picture has no strip
+    await p.evaluate(() => { unposted.set({ screen: 'strip', b: 'three', side: 'both', i: 1, marks: true }); return rest(); });
+    const [a, b] = await p.evaluate(() => views().map((v) => { const r = v.swipe.getBoundingClientRect(); return [r.left, r.width, r.top, r.bottom]; }));
+    assert.ok(a[0] === 0 && a[1] === 402 && b[0] === 0 && b[2] > a[3], JSON.stringify([a, b]));
+    assert.ok(await p.evaluate(() => getComputedStyle(document.querySelector('#a .seam')).display === 'block'), 'the cuts are marked');
+    await p.evaluate(async () => { const [v, w] = views(); unposted.pair.leads(v); v.swipe.scrollLeft = v.form.wide * 1.5; await new Promise((r) => setTimeout(r, 300)); window.__two = [v, w].map((v) => v.swipe.scrollLeft / v.form.wide); });
+    const two = await p.evaluate(() => __two);
+    assert.ok(Math.abs(two[0] - two[1]) < 0.02 && two[0] > 1.4, `as far along as each other: ${two}`);
+    await p.evaluate(() => { unposted.set({ a: 'tide', b: '', side: 'a', screen: 'home' }); return rest(); });
+    await p.evaluate(() => { unposted.set({ screen: 'strip' }); return rest(); });
+    assert.equal((await state(p)).a, 'three', 'the first that has several');
   },
 
   async 'without GSAP, and for who wants less movement, every change is a plain one'({ open }) {
@@ -764,7 +935,7 @@ await Promise.all(engines.map(async (engine) => {
   const b = engine === 'chromium' ? await pw.chromium.launch({ channel: 'chrome' }).catch(() => pw.chromium.launch()) : await pw[engine].launch();
   const some = await b.newPage(), plays = await some.evaluate(() => document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028"') !== '');        // not every one of them has H.264
   await some.close();
-  const jobs = Object.entries(CHECKS).filter(([n]) => !only.length || only.some((w) => n.startsWith(w)));
+  const jobs = Object.entries(CHECKS).filter(([n]) => !only.length || only.some((w) => n.startsWith(w))).filter((_, i) => i % parts === part - 1);
   await Promise.all([1, 2, 3].map(async () => {
     for (let j; (j = jobs.shift()); ) {
       const [name, fn] = j, all = [], bad = [], t = performance.now();

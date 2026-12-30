@@ -33,7 +33,7 @@ test('the page, its scripts and the list are there', async () => {
     assert.ok(r.headers.get('content-type').startsWith(type), `${p}: ${r.headers.get('content-type')}`);
   }
   const l = await (await fetch(`${at}/list`)).json();
-  assert.deepEqual(l.designs.map((d) => d.id), ['tide', 'seven', 'three', 'waves']);
+  assert.deepEqual(l.designs.map((d) => d.id), ['tide', 'seven', 'three', 'night', 'waves']);
   assert.equal(l.keeps, true);
   assert.ok(!JSON.stringify(l).includes(top), 'the list says nothing of where the folder is');
 });

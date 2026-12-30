@@ -3,13 +3,19 @@
 // Nothing in it is thrown away and drawn again. There is one body, that takes the shape of any device; one picture, that goes from its place on one
 // screen to its place on the next; and the screens themselves lie on it as layers, the newest on top. What two layers have in common goes from
 // where it is on the one to where it belongs on the other, whatever moment that is, so a change can always be changed again.
+//
+// Several pictures of one post lie in one element that the browser itself scrolls (slides.js). It stays the same one whether one of them is seen, or all
+// of them as a strip or a sheet. And of two posts that are compared the other one lies ready under the one that is seen.
 
 import { draw } from './instagram.js';
 import { outside, shape } from './devices.js';
 import { icon } from './icons.js';
-import { LAST, moves, settle, Spring } from './move.js';
+import { LAST, later, moves, settle, Spring } from './move.js';
+import { lens } from './near.js';
+import { patch } from './patch.js';
 import { pour } from './bleed.js';
 import { Pixels, seen, snapshot, tints } from './pixels.js';
+import * as slides from './slides.js';
 
 const el = (tag, cls, html = '') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
 const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
@@ -17,14 +23,14 @@ const dpr = () => Math.min(3, devicePixelRatio || 1);
 
 /* ---- The screen: Instagram's, as markup, at the device's own size in points ---- */
 
-/** o: { device, screen, dark, chrome, item, tiles, account, caption, counts, ago, sticker, time } → { html, cls, vars } */
+/** o: { device, screen, dark, chrome, item, tiles, account, caption, counts, ago, sticker, time, form } → { html, cls, vars } */
 export function scene(o) {
   const d = o.device, phone = d.kind === 'phone', small = !!d.short, tall916 = (d.w - (d.wide ? 0 : d.strip || 0)) * (16 / 9);
   const storyTop = !phone || small || d.strip ? 0 : d.top + Math.max(0, Math.min(6, d.h - d.top - tall916 - 96.4));
   const media = o.item ? { ratio: `${o.item.w} / ${o.item.h}`, many: o.item.files.length } : { ratio: '4 / 5', many: 1 };
   return {
     html: draw(o.screen, { kind: d.kind, w: d.w, h: d.h, top: d.top, strip: d.strip, wide: d.wide, android: d.android, media, time: d.ownTop ? '' : o.time ?? '9:41', account: o.account, caption: o.caption, counts: o.counts, ago: o.ago, sticker: o.sticker, parts: o.parts ?? 1, tiles: o.tiles ?? [] }),
-    cls: `layer ${o.dark ? 'dark' : 'light'} ${d.cut === 'browser' ? 'browser' : ''} ${d.layout ?? ''} ${small ? 'short' : ''} ${d.android ? 'android-ui' : ''} ${o.chrome ? '' : 'bare'}`,
+    cls: `layer ${o.dark ? 'dark' : 'light'} ${d.cut === 'browser' ? 'browser' : ''} ${d.layout ?? ''} ${small ? 'short' : ''} ${d.android ? 'android-ui' : ''} ${d.air ? 'air' : ''} ${o.chrome ? '' : 'bare'}`,
     vars: `--foot:${small ? 64 : d.android ? 88 : 83}px;--story-top:${storyTop}px;--status-side:${d.w > 380 && phone ? 34 : 14}px;--status-dip:${d.cut === 'island' ? 3 : 0}px;`,
   };
 }
@@ -94,32 +100,46 @@ function parts(ig, hero) {
 }
 
 /* ---- The picture that is shown: one, several to swipe through, or a film. Each is made once and kept for a while ---- */
-const KEEP = 14, kept = new Map();
+const KEEP = 14, kept = new Map(), eyes = new WeakMap();
+/** When a picture can be seen without a moment's wait. It is asked once. */
+function sees(i) {
+  if (!eyes.has(i)) eyes.set(i, i.decode().catch(() => {}).then(() => { i.there = true; }));
+  return eyes.get(i);
+}
 
-/** f: { id, files: [{ src, film }], alt, bleed }, by: the view it is for. The element, and `ready`: when it can be seen. A picture with a bleed is drawn, so that it can change under a thumb. */
+/**
+ * f: { id, files: [{ src, film }], at, alt, bleed }, by: the view it is for. → { el, now, ready }: the element, whether it can be seen, and when. Of several that
+ * is said of the one numbered `at`. A picture with a bleed is drawn, so that it can change under a thumb.
+ */
 function media(f, by) {
-  const id = f.bleed ? `${f.id}|bleed` : f.id;
+  const id = f.bleed ? `${f.id}|bleed` : f.id, at = Math.min(f.at ?? 0, f.files.length - 1);
   let m = kept.get(id);
-  if (by && m?.by?.m.contains(m.el) && m.by !== by) { if (m.by.root.hidden) m.by.face = null; else m = null; }   // from a view nobody sees it can be taken; two that show the same have one each
+  if (by && m?.by && m.by !== by && m.by.flight.contains(m.el)) {                      // from where nobody sees it it can be taken; two that show the same have one each
+    if (m.by.n.contains(m.el)) m.by.beneath(null); else if (m.by.root.hidden) m.by.face = null; else m = null;
+  }
   if (m) kept.delete(id);
   else {
-    const one = (x) => {
-      const i = Object.assign(new Image(), { className: 'media', alt: f.alt ?? '', draggable: false, decoding: 'sync', src: x.src });
-      return f.bleed ? Object.assign(document.createElement('canvas'), { className: 'media', of: i }) : i;
+    const one = (x, i) => {
+      const e = Object.assign(new Image(), { className: 'media', alt: f.alt ?? '', draggable: false, decoding: 'sync', fetchPriority: i === at ? 'high' : 'auto', src: x.src });
+      return f.bleed ? Object.assign(document.createElement('canvas'), { className: 'media', of: e }) : e;
     };
-    const e = !f.files.length ? el('span', 'media none', 'No picture for this one') : f.files.length > 1 ? el('div', 'swipe') : f.files[0].film ? document.createElement('flick-video') : one(f.files[0]);
+    const e = !f.files.length ? el('span', 'media none', 'No picture for this one') : f.files.length > 1 ? Object.assign(el('div', 'swipe'), { many: f.files.length }) : f.files[0].film ? document.createElement('flick-video') : one(f.files[0], 0);
     if (f.files.length > 1) e.append(...f.files.map(one));
     if (f.files[0]?.film) { for (const a of ['fill', 'loop', 'muted', 'autoplay']) e.setAttribute(a, ''); e.setAttribute('src', f.files[0].src); e.classList.add('media'); }
-    const first = e.classList.contains('swipe') ? e.firstElementChild : e, i = first.of ?? (first.tagName === 'IMG' ? first : null);
-    m = { el: e, now: !i, ready: i ? i.decode().catch(() => {}).then(() => { m.now = true; }) : Promise.resolve() };
+    m = { el: e };
   }
   if (by) m.by = by;
   kept.set(id, m);                                                                    // the last used comes last
   for (const [id, x] of kept) if (kept.size > KEEP && !x.el.isConnected) kept.delete(id);
-  return m;
+  const s = slides.several(m.el), e = s ? s.children[at] : m.el, i = e.of ?? (e.tagName === 'IMG' ? e : null);
+  return Object.assign(m, { now: !i || !!i.there, ready: i ? sees(i) : Promise.resolve() });
 }
-/** Fetches a picture before it is needed. A film fetches itself when it is seen. */
-export const ahead = (f) => { if (f?.files.length && !f.files[0].film) media(f); };
+/** Fetches a picture before it is needed. all: of a post of several every one, the nearest to the one that is seen first, so that none is blank when a thumb gets there. A film fetches itself when it is seen. */
+export async function ahead(f, all = false) {
+  if (!f?.files.length || f.files[0].film) return;
+  const s = slides.several(media(f).el), at = f.at ?? 0;
+  if (s && all) for (const e of [...s.children].slice(0, s.many).map((e, i) => [e, Math.abs(i - at - 0.1)]).sort((a, b) => a[1] - b[1])) await sees(e[0].of ?? e[0]);
+}
 
 /**
  * Stands one view in the middle of a room on the stage ({ x, y, w, h }), or two beside each other or one over the other, whichever leaves them
@@ -138,7 +158,7 @@ export function stand(views, room, { gap = 0, most = 9, plain = false } = {}) {
   return k;
 }
 
-const SHARES = new Set(['body', 'hair', 'desk', 'press', 'foldv', 'foldh', 'k0', 'k1', 'k2', 'k3', 'k4']);      // what of a body isn't a length
+const SHARES = new Set(['body', 'hair', 'air', 'desk', 'press', 'foldv', 'foldh', 'k0', 'k1', 'k2', 'k3', 'k4']);      // what of a body isn't a length
 /** A body as it is seen through a lens (near.js). */
 function through({ z, x, y }, a) {
   if (z === 1 && !x && !y) return a;
@@ -155,7 +175,7 @@ function stepped(l, t, r, b, c) {
 }
 
 export class View {
-  layers = []; face = null; win = { x: 0, y: 0, w: 0, h: 0, r: 0 };
+  layers = []; face = null; below = null; form = null; count = { on: 1 }; win = { x: 0, y: 0, w: 0, h: 0, r: 0 };
 
   constructor(root) {
     const key = (i) => el('i', `key ${i < 2 ? 'r' : 'l'}`), P = (this.p = {
@@ -164,14 +184,18 @@ export class View {
     });
     this.root = root;
     root.replaceChildren(P.ground, P.shade, P.desk, ...P.keys, P.rim, P.screen, P.leaf, P.foldv, P.foldh, P.hair, P.bar, P.press, P.cut);
-    this.flight = el('div', 'flight', '<div class="m"></div><canvas class="px" style="display:none"></canvas>');
-    this.m = this.flight.firstElementChild;
+    this.flight = el('div', 'flight', '<div class="m"></div><div class="m under"></div><canvas class="px" style="display:none"></canvas>');
+    this.flight.dataset.keep = 1;
+    [this.m, this.n] = this.flight.children;                                            // what is seen, and under it the other one of two, ready to be
     this.pixels = new Pixels(this.flight.lastElementChild);
     this.body = new Spring((a) => this.#shape(a));
     this.lens = new Spring(() => { if ('x' in this.body.at) this.#shape(this.body.at); });          // what it is seen through (near.js): all of it, until somebody looks closer
     this.lens.set({ z: 1, x: 0, y: 0 });
-    this.m.addEventListener('scroll', () => this.#dots(), { passive: true, capture: true });
+    this.flight.addEventListener('scroll', (e) => this.#scrolled(e.target), { passive: true, capture: true });
   }
+
+  /** What several pictures lie in, while there are several. */
+  get swipe() { return slides.several(this.m.firstElementChild); }
 
   /* ---- The body ---- */
 
@@ -189,6 +213,17 @@ export class View {
 
   /** The stage's own corner has moved, by x, y: what stands on it hasn't. */
   shift({ x, y }) { const { z } = this.lens.at; this.body.shift({ x, y }); this.lens.shift({ x: x * (1 - z), y: y * (1 - z), l: x, r: x, t: y, b: y }); }
+
+  /** Looked at like this (near.js). A strip is longer than its window: it is pushed along by its own scrolling, as far as that goes, and only then by the lens. */
+  see(near) {
+    const s = this.form?.kind === 'strip' ? this.swipe : null;
+    if (!s || (near.z === 1 && !near.x)) { this.from = s?.scrollLeft; return this.lens.set(lens(this, near)); }
+    const x = Math.min(slides.far(s), Math.max(0, Math.round(this.from - near.x / near.z)));
+    s.scrollLeft = x;
+    this.lens.set(lens(this, { ...near, x: near.x + (x - this.from) * near.z }));
+  }
+  /** How much more of it there is than its window shows, to either side: what near.js lets it be pushed by. */
+  get more() { const s = this.form?.kind === 'strip' ? this.swipe : null; return s ? [this.from ?? 0, slides.far(s) - (this.from ?? 0)] : null; }
 
   /** From where it is seen by itself, for as long as `go` takes: for a picture of it. None of that gets onto the screen. */
   whole(go) {
@@ -214,7 +249,7 @@ export class View {
     at(p.hair, a.x, a.y, a.w, a.h).borderRadius = px(a.r);
     p.hair.style.opacity = there(a.hair);
     p.shade.style.transform = `translate3d(${X}px,${Y}px,0) scale(${W / 200},${H / 200})`;
-    p.shade.style.opacity = there(0.35 + 0.65 * a.body);
+    p.shade.style.opacity = there((0.35 + 0.65 * a.body) * (1 - a.air));
     for (let i = 0; i < 5; i++) {
       const e = p.keys[i], on = a[`k${i}`], h = a[`k${i}h`];
       if (on < 0.02) { e.style.opacity = '0'; continue; }
@@ -242,38 +277,61 @@ export class View {
 
   /* ---- What is on it ---- */
 
-  /** o: what scene() takes, and `face`, the picture. how: { way } or { ship }, where the next picture's pixels come from; { plain }, all at once. */
+  /**
+   * o: what scene() takes, and `face`, the picture. how: { way } or { ship }, where the next picture's pixels come from; { plain }, all at once; { flip }, to the
+   * other one of two: the screen stays the very same one, and only what differs is another.
+   */
   show(o, how = {}) {
-    const { face, ...rest } = o, sig = JSON.stringify(rest), plain = how.plain || !moves() || !this.layers.length;
+    const { face, ...rest } = o, sig = JSON.stringify(rest), plain = how.plain || !moves() || !this.layers.length, was = this.o;
     this.dark = !!o.dark;
     this.root.classList.toggle('night', this.dark);
-    if (sig !== this.sig) { this.sig = sig; this.#layer(rest, plain); }
-    this.#look(face, plain ? { plain } : how);
+    this.root.classList.toggle('air', !!o.device.air);
+    if (sig !== this.sig) {
+      Object.assign(this, { sig, o: rest });
+      if (how.flip && was && ['screen', 'device', 'dark', 'chrome', 'form'].every((k) => JSON.stringify(was[k]) === JSON.stringify(rest[k]))) this.#words(rest); else this.#layer(rest, plain, (face.id === this.face?.id ? face : this.face)?.at ?? 0);      // where it was going, if it is still on its way
+    }
+    this.#look(face, plain ? { ...how, plain } : how);
+  }
+
+  /** The same screen around another post: its words, its numbers, how many dots. */
+  #words(o) {
+    const { layer: l } = this, flies = this.flight.classList.contains('flies');
+    patch(l.el, scene(o).html);
+    finish(l.el, o);
+    l.hero?.classList.toggle('flies', flies);
+    for (const b of l.el.querySelectorAll('.badge')) b.on = '';
+    Object.assign(l, { item: o.item, parts: null, over: covered(l.el) });
+    if (l.hero && (l.hero.clientWidth !== this.home.w || l.hero.clientHeight !== this.home.h)) this.#rest();
+    this.#dots(true);
   }
 
   get layer() { return this.layers.at(-1); }
   get scale() { return ((this.body.at.w ?? this.layer.w) * this.lens.at.z) / this.layer.w; }
 
-  #layer(o, plain) {
+  // at: which of several is meant from here on.
+  #layer(o, plain, at) {
     const d = o.device, s = scene(o), e = el('div', s.cls, s.html), ig = e.firstElementChild, old = this.layer, place = `${o.screen}|${d.id}|${d.w}x${d.h}`;
-    const ground = el('i', 'ground'), hero = e.querySelector('[data-hero]'), y = old?.place === place ? old.el.querySelector('.scroll')?.scrollTop : null;
+    const ground = el('i', 'ground'), hero = e.querySelector('[data-hero]'), y = old?.place === place ? old.el.querySelector('.scroll')?.scrollTop : null, many = this.swipe, form = o.form ?? null;
+    ground.dataset.keep = 1;
     // where everything is at this moment, also in the middle of a movement
-    const was = old && !plain ? { scale: this.scale, parts: old.parts.map((p) => ({ ...p, at: box(p.by), on: Number(p.el.style.opacity || 1), size: (gsap.getProperty(p.el, 'scaleY') || 1), look: p.k === 'glass' ? glassOf(p.el) : null })), hero: old.hero && { ...box(this.flight), r: this.win.r * this.scale }, tone: old.tone } : null;
+    const all = many && old && !plain && (form || this.form) ? { form: this.zoom?.form ?? this.form, boxes: [...many.children].slice(0, many.many).map(box) } : null;      // several that were or will be seen all at once
+    const was = old && !plain ? { scale: this.scale, parts: (old.parts ??= parts(old.ig, old.hero)).map((p) => ({ ...p, at: box(p.by), on: Number(p.el.style.opacity || 1), size: (gsap.getProperty(p.el, 'scaleY') || 1), look: p.k === 'glass' ? glassOf(p.el) : null })), hero: old.hero && { ...box(this.flight), r: this.win.r * this.scale }, tone: old.tone } : null;
     ig.prepend(ground);
     e.style.cssText = `width:${d.w}px;height:${d.h}px;${s.vars}`;
     if ('w' in this.body.at) e.style.transform = `scale(${(this.body.at.w * this.lens.at.z) / d.w})`;
     this.p.screen.append(e);
-    const at = this.#at();                                                              // a picture that is moved in the page forgets how far it was swiped
     if (hero) hero.prepend(this.flight); else this.flight.remove();
     finish(e, o);
     const layer = { el: e, ig, hero, w: d.w, h: d.h, place, screen: o.screen, tone: getComputedStyle(ig).color, item: o.item };
     this.layers.push(layer);
     if (y != null && e.querySelector('.scroll')) e.querySelector('.scroll').scrollTop = y; else arrive(e, d);
-    this.#rest();
-    if (at) this.m.firstElementChild.scrollLeft = at * this.m.firstElementChild.clientWidth;
+    this.#rest(form);
+    this.#to(at);                                                                       // a picture that is moved in the page forgets how far it was swiped
+    this.#dots(true);
+    this.#tell();
     layer.over = covered(e);
-    layer.parts = plain ? [] : parts(ig, hero);
-    if (plain) { this.#clear(layer); layer.parts = parts(ig, hero); return; }
+    if (plain) return this.#clear(layer);
+    layer.parts = parts(ig, hero);
     e.classList.add('on-its-way');
     gsap.delayedCall(LAST + 0.02, () => e.classList.remove('on-its-way'));
 
@@ -302,6 +360,7 @@ export class View {
     // the ground comes up under it, and what was there goes under that
     gsap.fromTo(ground, { opacity: 0 }, { opacity: 1, duration: 0.24, ease: 'none', clearProps: 'opacity', onComplete: () => this.#clear(layer) });
     while (this.layers.length > 3) this.layers.shift().el.remove();
+    if (all && was.hero?.w && home) this.#zoom(all, was.hero, at);
     if (home && was.hero?.w) this.#fly({ x: (was.hero.x - home.x) / k, y: (was.hero.y - home.y) / k, w: was.hero.w / k, h: was.hero.h / k, r: was.hero.r / k });
     else if (home) gsap.fromTo(this.flight, { opacity: 0 }, { opacity: 1, duration: 0.24, clearProps: 'opacity' });
   }
@@ -314,27 +373,53 @@ export class View {
 
   /* ---- The picture: a window with something in it that always fills it ---- */
 
-  /** Where it is at rest: all of its place. */
-  #rest() {
-    const h = this.layer.hero, f = this.flight;
+  /** Where it is at rest: all of its place. form: how several of them lie there (slides.js), or null when one is seen at a time. */
+  #rest(form = this.form) {
+    const h = this.layer.hero, f = this.flight, z = this.zoom, laid = form !== this.form || z?.back;
     gsapless(this.win);
+    this.zoom = null;
+    this.form = form;
     f.style.cssText = '';
     f.classList.remove('flies');
     this.layer.hero?.classList.remove('flies');
+    if (laid) for (const m of [this.m, this.n]) this.#lay(m.firstElementChild);
+    if (z) this.swipe?.classList.remove('open');
     if (!h) return;
-    this.win = { x: 0, y: 0, w: f.offsetWidth, h: f.offsetHeight, r: parseFloat(getComputedStyle(h).borderTopLeftRadius) || 0 };
+    this.win = { x: 0, y: 0, w: f.offsetWidth, h: f.offsetHeight, r: parseFloat(getComputedStyle(h).borderTopLeftRadius) || 0, p: 1 };
     this.home = { ...this.win };
     this.#fill();
+    if (z) this.#to(this.face.at);
+    this.#level();
   }
+  #lay(e, form = this.form) { if (slides.several(e)) { gsapless([...e.children]); slides.lay(e, form); } }
 
   #fly(from) {
     const to = this.home;
-    if (Math.abs(from.x) + Math.abs(from.y) + Math.abs(from.w - to.w) + Math.abs(from.h - to.h) < 1) return;
-    this.win = from;
+    if (!this.zoom && Math.abs(from.x) + Math.abs(from.y) + Math.abs(from.w - to.w) + Math.abs(from.h - to.h) < 1) return;
+    this.win = { ...from, p: 0 };
     this.flight.classList.add('flies');
     this.layer.hero.classList.add('flies');
     this.#window();
     gsap.to(this.win, { ...to, duration: LAST, ease: settle, onUpdate: () => this.#window(), onComplete: () => this.#rest() });
+  }
+
+  /**
+   * From one of several to all of them, or back: it is all of them that are seen on the way, through a window that goes along, and nothing is scrolled then. was:
+   * { form, boxes }, how they lay and where each of them was; R: where the window was; at: the one that is meant, which stays under the eye.
+   */
+  #zoom(was, R, at) {
+    const s = this.swipe, back = !this.form, f = this.form ?? was.form, S = was.boxes[at];
+    if (!s || !S?.w) return;
+    if (back) this.#lay(s, f);
+    s.classList.add('open');
+    const lies = (i) => slides.box(f, i), mine = lies(at), k = mine.w / S.w, from = { x: mine.x - (S.x - R.x) * k, y: mine.y - (S.y - R.y) * k, w: R.w * k, h: R.h * k };
+    this.zoom = { form: f, back, from, to: back ? mine : { x: f.kind === 'strip' ? at * f.wide : 0, y: 0, w: f.w, h: f.h } };
+    if (back) return;
+    for (let i = 0; i < s.many; i++) {                                                  // the others come from where they were
+      const b = lies(i), o = was.boxes[i], x = from.x + (o.x - R.x) * k - b.x, y = from.y + (o.y - R.y) * k - b.y;
+      if (Math.abs(x) + Math.abs(y) > 1) gsap.fromTo(s.children[i], { x, y }, { x: 0, y: 0, duration: LAST, ease: settle, clearProps: 'transform' });
+    }
+    if (!was.form) gsap.fromTo([...s.children].slice(s.many), { opacity: 0 }, { opacity: 1, duration: 0.24, delay: 0.26, ease: 'none', clearProps: 'opacity' });
   }
 
   #window() {
@@ -349,16 +434,27 @@ export class View {
 
   // The picture is laid out once, for its place, and only pulled larger or smaller on the way there. One with a bleed is drawn each time.
   #fill() {
-    const { w, h } = this.win, H = this.home, b = this.bled, r = b?.ratio || this.face?.ratio || H.w / H.h, fw = b ? Math.max(w, h * r) : Math.max(H.w, H.h * r), fh = fw / r, k = b ? 1 : Math.max(w / fw, h / fh);
-    this.m.style.cssText = `width:${fw}px;height:${fh}px;transform:translate3d(${(w - fw * k) / 2}px,${(h - fh * k) / 2}px,0) scale(${k})`;
-    if (b) this.#draw(fw, fh);
+    const { w, h, p } = this.win, H = this.home, b = this.bled, f = this.form, z = this.zoom, own = (ratio) => {
+      const r = ratio || H.w / H.h, fw = b ? Math.max(w, h * r) : Math.max(H.w, H.h * r), fh = fw / r, k = b ? 1 : Math.max(w / fw, h / fh);
+      return [fw, fh, `width:${fw}px;height:${fh}px;transform:translate3d(${(w - fw * k) / 2}px,${(h - fh * k) / 2}px,0) scale(${k})`];
+    };
+    if (z) {
+      const n = (k) => z.from[k] + (z.to[k] - z.from[k]) * p, zw = n('w'), zh = n('h'), k = Math.max(w / zw, h / zh);
+      this.m.style.cssText = `width:${z.form.w}px;height:${z.form.h}px;transform:translate3d(${w / 2 - (n('x') + zw / 2) * k}px,${h / 2 - (n('y') + zh / 2) * k}px,0) scale(${k})`;
+      if (b) this.#draw(z.form.wide, z.form.tall);
+      return;
+    }
+    const [fw, fh, css] = own(f ? 0 : b?.ratio || this.face?.ratio);
+    this.m.style.cssText = css;
+    if (b) this.#draw(f?.wide ?? fw, f?.tall ?? fh);
+    if (this.below && !this.flight.classList.contains('flies')) this.n.style.cssText = own(f ? 0 : this.below.ratio)[2];
   }
 
   #draw(w, h) {
-    const e = this.m.firstElementChild, b = this.bled, k = this.dots;
+    const e = this.m.firstElementChild, b = this.bled, k = this.dots, f = this.zoom?.form ?? this.form;
     for (const c of e?.classList.contains('swipe') ? e.children : [e]) {
       if (!c?.of?.naturalWidth) continue;
-      const W = Math.round(Math.min(1600, Math.max(this.home.w, this.home.h * b.ratio) * k)), Hh = Math.round(W / (this.face.ratio || b.ratio)), g = c.getContext('2d');
+      const W = Math.round(Math.min(1600, (f ? f.wide : Math.max(this.home.w, this.home.h * b.ratio)) * k)), Hh = Math.round(W / (this.face.ratio || b.ratio)), g = c.getContext('2d');
       if (c.width !== W || c.height !== Hh) { c.width = W; c.height = Hh; }
       g.setTransform(W / w, 0, 0, Hh / h, 0, 0);
       if (b.mix < 1) { pour(g, c.of, w, h, { ...b, how: b.was }); g.globalAlpha = b.mix; }
@@ -372,19 +468,19 @@ export class View {
   /** It is as large as it will be: what is drawn dot by dot is drawn for that. */
   sharp() { if (this.bled && this.layer?.hero) this.#fill(); }
 
-  /** face: { id, files, ratio, alt, bleed: { room, how, x, y } or null }. */
+  /** face: { id, files, at, ratio, alt, bleed: { room, how, x, y } or null }. at: which one of several. */
   #look(face, how) {
     const was = this.face;
-    if (was?.id === face.id) return was.bleed || face.bleed ? this.#pour(face, how) : void (this.face = face);
+    face.at ??= 0;
+    if (was?.id === face.id) return was.bleed || face.bleed ? this.#pour(face, how) : this.#turn(face, how);
+    if (how.flip && this.below?.id === face.id && !was.bleed && this.layer.hero) return this.#flip(face);
     const m = media(face, this), old = this.m.firstElementChild, turn = (this.turn = (this.turn ?? 0) + 1);
     if (!m.now && !how.waited && was) return void m.ready.then(() => { if (turn === this.turn) this.#look(face, { ...how, waited: true }); });   // the one before stays until this one can be seen
     if (!m.now && face.bleed) m.ready.then(() => { if (turn === this.turn && this.layer.hero) this.#fill(); });      // one with a bleed is drawn: from something that is there
-    const at = this.#at(), alike = !!was && !was.bleed && !face.bleed && was.files[at]?.src === face.files[0]?.src;
+    const alike = !!was && !was.bleed && !face.bleed && !this.form && was.files[this.#at()]?.src === face.files[face.at]?.src;
     const change = !how.plain && moves() && !alike && this.layer.hero && old ? this.#before(how) : null, last = how.last ?? (how.ship ? 0.72 : 0.56);
     this.#put(face, m.el);
-    this.bled = face.bleed ? { ...face.bleed, ratio: face.ratio, mix: 1 } : null;
-    if (this.layer.hero) this.#fill();
-    this.#dots();
+    if (!how.flip) this.#tell();
     gsapless(this.pixels);
     if (!change) return this.pixels.stop();
     this.pixels.start({ ...change, last, tint: this.#tint(face, m.el, change.old) });
@@ -413,14 +509,25 @@ export class View {
   // What is there now, kept, to be taken away by pixels.
   #before(how) {
     const k = this.dots;
-    return { old: snapshot(this.m.firstElementChild, this.pixels, this.win.w * k, this.win.h * k), w: this.home.w * k, h: this.home.h * k, way: how.way, ship: how.ship, within: this.sight };
+    return { old: this.#shot(this.win.w * k, this.win.h * k), w: this.home.w * k, h: this.home.h * k, way: how.way, ship: how.ship, within: this.sight };
+  }
+  #shot(w, h) {
+    if (!this.form || !this.swipe) return snapshot(this.m.firstElementChild, this.pixels, w, h);
+    const c = slides.drawn(this.swipe, w, h);
+    if (this.pixels.on) c.getContext('2d').drawImage(this.pixels.canvas, 0, 0, c.width, c.height);
+    return c;
   }
   // The next one's colours: from itself, from a little one of it (a film takes a moment to show anything), or else what was there falls into its own.
-  #tint(face, e, old) { const r = this.home.w / this.home.h; return tints(seen(e), r) ?? tints(seen(face.little?.()), r) ?? tints(old, r); }
+  #tint(face, e, old) { const r = this.home.w / this.home.h, all = this.form && slides.several(e); return tints(all ? slides.drawn(all, this.home.w, this.home.h) : seen(e), r) ?? tints(seen(face.little?.()), r) ?? tints(old, r); }
   #put(face, e) {
     this.face = face;
     this.m.replaceChildren(e);
-    if (e.classList.contains('swipe')) e.scrollLeft = 0;
+    if (this.below?.id === face.id) this.below = null;                                  // it was the one underneath
+    this.bled = face.bleed ? { ...face.bleed, ratio: face.ratio, mix: 1 } : null;
+    this.#lay(e);
+    if (this.layer.hero) this.#fill();
+    this.#to(face.at);
+    this.#dots(true);
   }
   #run(p, last, done, ease = 'sine.out') {
     gsap.to(this.pixels, { p, duration: last, ease, overwrite: true, onUpdate: () => this.pixels.draw(this.pixels.p, this.win.w, this.win.h), onComplete: done });
@@ -430,7 +537,7 @@ export class View {
   #pour(face, how) {
     const was = this.face, none = { room: 0, how: 'edge', x: 50, y: 50 }, from = this.bled ?? { ...(was.bleed ?? none), ratio: was.ratio, mix: 1 }, to = { ...(face.bleed ?? none), ratio: face.ratio };
     if (this.bled && ['room', 'x', 'y', 'how', 'ratio'].every((k) => (this.aim ?? from)[k] === to[k])) return void (this.face = face);
-    const e = media({ ...face, bleed: to }, this).el, at = this.#at(), end = () => { this.aim = null; if (!this.face.bleed && this.bled) { this.bled = null; this.#swap(media(this.face, this).el); } };
+    const e = media({ ...face, bleed: to }, this).el, at = face.at, end = () => { this.aim = null; if (!this.face.bleed && this.bled) { this.bled = null; this.#swap(media(this.face, this).el); } };
     gsapless(from);
     if (from.how !== to.how && from.room + to.room > 0) { from.was = from.how; from.mix = 0; }
     from.how = to.how;
@@ -441,9 +548,13 @@ export class View {
     gsap.to(from, { room: to.room, x: to.x, y: to.y, ratio: to.ratio, mix: 1, duration: 0.42, ease: 'power3.out', onUpdate: () => this.#fill(), onComplete: end });
   }
   #swap(e, at = this.#at(), face = this.face) {
+    const same = this.m.firstElementChild === e;
     this.face = face;
-    if (this.m.firstElementChild !== e) { this.m.replaceChildren(e); if (at) e.scrollLeft = at * e.clientWidth; }
+    if (!same) { this.m.replaceChildren(e); this.#lay(e); }
     if (this.layer.hero) this.#fill();
+    if (same) return this.#turn(face, {});
+    this.#to(at);
+    this.#dots(true);
   }
 
   /* ---- Under a thumb: the next picture comes as far as it is pulled ---- */
@@ -456,8 +567,6 @@ export class View {
     gsapless(this.pixels);
     const change = this.#before({ way });
     this.#put(face, m.el);
-    this.bled = face.bleed ? { ...face.bleed, ratio: face.ratio, mix: 1 } : null;
-    this.#fill();
     this.pixels.start({ ...change, tint: this.#tint(face, m.el, change.old) });
     this.pull(0);
     return true;
@@ -473,12 +582,114 @@ export class View {
     this.#run(0, 0.12 + 0.3 * this.pixels.p, () => { this.bled = b.bled; this.#swap(b.el, b.at); this.pixels.stop(); });
   }
 
-  // Which of several pictures is swiped to.
-  #at() { const s = this.m.firstElementChild; return s?.classList.contains('swipe') ? Math.round(s.scrollLeft / (s.clientWidth || 1)) : 0; }
-  #dots() {
-    const i = this.#at(), n = this.face?.files.length ?? 1, h = this.layer?.hero, b = h?.querySelector('.badge');
-    if (b) b.textContent = `${i + 1}/${n}`;
-    (h?.closest('.card') ?? h?.parentElement)?.querySelectorAll('.dots i').forEach((e, k) => e.classList.toggle('on', k === i));
+  /* ---- Several to swipe through (slides.js), and the other one of two underneath ---- */
+
+  // Which of them is seen; and there at once.
+  #at() { return !this.swipe ? 0 : this.zoom ? this.face.at : slides.index(this.swipe); }
+  #to(at = 0) {
+    const s = this.swipe;
+    if (!s) return;
+    slides.free(s);
+    s.follows = false;
+    if (s.meant != null) s.meant = at; else if (Math.abs(s.scrollLeft - at * slides.step(s)) > 0.6) s.scrollLeft = at * slides.step(s);
+  }
+
+  /** Another one of the same is asked for: it goes there by itself, unless a thumb has just brought it there. */
+  #turn(face, how) {
+    const s = this.swipe;
+    this.face = face;
+    if (!s || s.follows || this.zoom || (s.goes ?? slides.index(s)) === face.at) return;
+    slides.turn(s, face.at, { plain: how.plain });
+    if (s.meant != null) this.#dots();
+  }
+  /** Thrown by a mouse, at so many points a second: to the one numbered i, or of a strip x points along. */
+  throw(x, speed) {
+    const s = this.swipe;
+    slides.send(s, x, { speed });
+    this.#turned(s.goes);
+  }
+
+  /** It is being moved: by a thumb, or by us. turned(view, i) is called as soon as another one is seen, and moved(view, rests) whenever it goes on, and once when it rests. */
+  #scrolled(s) {
+    if (s !== this.swipe || s.meant != null || this.zoom) return;
+    this.#dots();
+    if (s.follows) return void (this.face.at = slides.index(s));
+    if (s.goes == null) this.#turned(slides.index(s));
+    this.#tell();
+    this.moved?.(this);
+    this.waits?.();
+    this.waits = later(0.14, () => this.#rests(s));
+  }
+  #turned(i) { if (i !== this.face.at) { this.face.at = i; this.turned?.(this, i); } }
+  #rests(s) {
+    if (s !== this.swipe) return;
+    if (!s.form && s.goes == null && Math.abs(slides.along(s) - slides.index(s)) > 0.02) this.waits = later(0.2, () => this.#rests(s)); else { slides.rein(s, false); this.moved?.(this, true); }     // a finger may still hold it half way
+  }
+
+  /** What the screen says of it: Instagram's dots, and its count on the picture; and for a mouse the arrows, as far as there is somewhere to go. */
+  #dots(plain = false) {
+    const s = this.swipe, h = this.layer?.hero, row = (h?.closest('.card') ?? h?.parentElement)?.querySelector('.dots > span'), n = s?.many ?? 1, i = this.#at();
+    this.#count();
+    if (this.form && s) for (const [k, b] of [...s.querySelectorAll('.nth')].entries()) b.classList.toggle('now', k === i);
+    for (const a of h?.querySelectorAll('.arrow') ?? []) a.hidden = a.dataset.way === '1' ? i >= n - 1 : i <= 0;
+    if (!row || (row.at === i && !plain)) return;
+    const all = [...row.children], d = row.parentElement.classList.contains('all') ? { from: 0, sizes: all.map(() => 1), mid: (n - 1) / 2 } : slides.dots(all.length, i, this.first ?? 0), still = plain || row.at == null || !moves(), go = (e, to) => { if (!still) return gsap.to(e, { ...to, duration: 0.24, ease: 'power2.out', overwrite: true }); gsapless(e); e.style.transform = to.x == null ? `scale(${to.scale})` : `translateX(${to.x}px)`; };
+    this.first = d.from;
+    row.at = i;
+    all.forEach((e, k) => { e.classList.toggle('on', k === i); go(e, { scale: d.sizes[k] }); });
+    go(row, { x: ((all.length - 1) / 2 - d.mid) * 10 });
+  }
+  #count() {
+    const b = this.layer?.hero?.querySelector('.badge'), words = `${this.#at() + 1}/${this.swipe?.many ?? 1}`;
+    if (!b) return;
+    if (b.textContent !== words) b.textContent = words;
+    const on = this.count.on === 1 ? '' : `${this.count.on}`;
+    if ((b.on ?? '') !== on) b.style.opacity = b.on = on;                                 // left alone as long as it is simply there: it may be on its way in
+  }
+  /** The count is there when a post comes, and while it is swiped; a moment later it goes. */
+  #tell() {
+    if (!this.swipe) return;
+    const t = performance.now(), c = this.count;
+    if (c.on === 1 && t - (c.t ?? 0) < 150) return;
+    c.t = t;
+    gsapless(c);
+    c.on = 1;
+    this.#count();
+    if (moves()) gsap.to(c, { on: 0, delay: 2.2, duration: 0.3, ease: 'none', onUpdate: () => this.#count() });
+  }
+
+  /** The other one of two lies ready under this one, at the same place: the moment it is wanted ({ flip }) it is there. null: none does. */
+  beneath(face) {
+    const wants = (this.wants = face && !face.bleed && !this.bled && this.layer?.hero && !face.files[0]?.film && face.id !== this.face?.id ? face : null);
+    if (!wants) { if (this.below) { this.below = null; this.n.replaceChildren(); } return; }
+    const m = media(face, this);
+    if (!m.now) return void m.ready.then(() => { if (this.wants === wants) this.beneath(face); });
+    if (this.below?.id !== face.id) this.n.replaceChildren(m.el);
+    this.below = face;
+    if (JSON.stringify(m.el.form ?? null) !== JSON.stringify(this.form)) this.#lay(m.el);
+    this.#fill();
+    this.#level();
+  }
+  #level() { if (this.below) this.#same(this.swipe, slides.several(this.n.firstElementChild), this.below.at); }
+  // o at the same place as s, to the point; or at its own, when the two have been let go of each other.
+  #same(s, o, at = 0) {
+    if (!o) return;
+    slides.free(o);
+    if (o.meant != null) { o.meant = at; return; }
+    const x = (s && s.form && slides.index(s) === at ? slides.along(s) : at) * slides.step(o);
+    if (Math.abs(o.scrollLeft - x) > 0.6) o.scrollLeft = x;
+  }
+  #flip(face) {
+    const s = this.swipe;
+    this.turn = (this.turn ?? 0) + 1;
+    gsapless(this.pixels);
+    this.pixels.stop();
+    [this.m, this.n, this.face, this.below] = [this.n, this.m, face, this.face];
+    this.m.classList.remove('under');
+    this.n.classList.add('under');
+    this.#fill();
+    this.#same(s, this.swipe, face.at);
+    this.#dots(true);
   }
 
   /** The film in it goes on. One that has only just been put there reads what it is given a moment later. */
@@ -495,6 +706,7 @@ export class View {
     this.layer.hero?.querySelector('.marks')?.remove();
     if (!html || !this.layer.hero) return;
     const m = el('div', 'marks', html);
+    m.dataset.keep = 1;
     this.layer.hero.append(m);
     if (moves()) gsap.fromTo(m.children, { opacity: 0, scale: 1.12 }, { opacity: 1, scale: 1, duration: 0.3, delay: this.body.going || this.pixels.on ? 0.3 : 0, stagger: 0.03, ease: 'power2.out', clearProps: 'opacity,transform' });
   }
