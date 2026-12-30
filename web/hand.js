@@ -74,7 +74,7 @@ export function hand(stage, pair, does) {
       else if (pair.close) { if (far(p, h.p) < SLOP / 2) return; begin('look', p); }
       else {
         if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return void (h = null);
-        if (h.own && h.mouse && h.own.meant == null && Math.abs(dx) > 3) { hold(h.own); Object.assign(h, { does: 'slide', x: h.own.scrollLeft, at: index(h.own), k: h.v.scale, path: [] }); }
+        if (h.own && h.mouse && h.own.meant == null && Math.abs(dx) > 3) { hold(h.own); h.v.there(); Object.assign(h, { does: 'slide', x: h.own.scrollLeft, at: index(h.own), k: h.v.scale, path: [] }); }
         else if (h.own || Math.abs(dx) < 12) return;
       }
       if (!h.does) {

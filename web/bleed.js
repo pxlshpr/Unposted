@@ -80,4 +80,27 @@ export function bleed(img, o = {}, most = Infinity) {
   return c;
 }
 
-export const blob = (c, type = 'image/png', q) => new Promise((yes) => c.toBlob(yes, type, q));
+/** Whether nothing at all comes of drawing it. */
+export function empty(p) {
+  const g = sheet(8, 8).getContext('2d', { willReadFrequently: true });
+  g.drawImage(p, 0, 0, 8, 8);
+  return !g.getImageData(0, 0, 8, 8).data.some((n, i) => i % 4 === 3 && n);
+}
+/** A picture that can be drawn, now. Safari says of one that it is open, and for a moment draws nothing: while it is still unpacking it for another place on the page. */
+export async function unpacked(img) {
+  await img.decode();
+  for (let n = 0; n < 40 && empty(img); n++) await new Promise((r) => setTimeout(r, 25));
+  return img;
+}
+/**
+ * A canvas as a file. c may also be what draws it: when the page has only just been opened, or it is short of room, Safari now and then has nothing to show
+ * for it, or no file at all, and then it is drawn once more.
+ */
+export async function blob(c, type = 'image/png', q) {
+  for (let n = 1; ; n++) {
+    const d = typeof c === 'function' ? c() : c, b = n < 12 && empty(d) ? null : await new Promise((yes) => d.toBlob(yes, type, q));
+    if (b) return b;
+    if (n > 20) throw new Error('This browser has no room for the picture');
+    await new Promise((r) => setTimeout(r, 25 * n));
+  }
+}

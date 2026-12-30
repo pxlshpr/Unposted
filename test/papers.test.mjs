@@ -31,7 +31,7 @@ test('every device, screen and word of an address', () => {
   }
   for (const k of WORDS) assert.ok(new RegExp(`^\\| [^|]*\`${k}[\`=]`, 'm').test(REFERENCE), `the reference says nothing of ${k}`);
   for (const d of DEVICES) assert.ok(REFERENCE.includes(`| ${d.w} x ${d.h} |`), `the size of ${d.id}`);
-  const designs = ['tide', 'seven', 'three', 'low-tide'].map((id) => ({ id }));
+  const designs = ['tide', 'seven', 'three', 'low-tide', 'night'].map((id) => ({ id }));
   for (const [f, s] of [...PAPERS.map((f) => [f, text(f)]), ['the page', PAGE], ['the help', HELP]])
     for (const [, v] of s.matchAll(/(?:--view "|8540\/#|`#|"#)([a-z]+=[^"`\s]+)["`\s]/g)) { assert.doesNotThrow(() => viewed(v, designs), `${f}: ${v}`); const s = parse(v); for (const k of new URLSearchParams(v).keys()) assert.ok(['a', 'b', 'frame', 'insta'].includes(k) || new RegExp(`[#&]${k}=`).test(format(s)) || v.includes('on=iphone&') || v.endsWith('on=iphone'), `${f}: ${k} in ${v} says nothing`); }
 });
@@ -59,14 +59,14 @@ test('the examples of unposted.json can be read', async () => {
 });
 
 test('names go together the way the papers and the page say', () => {
-  const POST = [1080, 1350], STORY = [1080, 1920], file = (path) => { const [w, h] = /story|\.mp4/.test(path) ? STORY : POST; return { path, src: path, w, h, film: path.endsWith('.mp4') }; };
+  const POST = [1080, 1350], STORY = [1080, 1920], file = (path) => { const [w, h] = /^night/.test(path) ? [10800, 1440] : /story|\.mp4/.test(path) ? STORY : POST; return { path, src: path, w, h, film: path.endsWith('.mp4') }; };
   const comes = (paths) => sort(paths.map(file)).map((d) => `${d.name}: ${['post', 'story', 'reel'].filter((k) => d[k] && !(k === 'story' && d.reel)).map((k) => `${k}${d[k].files.length > 1 ? ` of ${d[k].files.length}` : ''}`).join(', ')}`);
   // the page: three rows of files, and what they become
   const rows = [...PAGE.matchAll(/<li><span class="files">(.*?)<\/span><i><\/i><span class="got">.*?<b>(.*?)<\/b><small>(.*?)<\/small>/g)].map(([, f, name, what]) => [[...f.matchAll(/<code>(.*?)<\/code>/g)].map((m) => m[1]), name, what]);
   assert.deepEqual(rows.map(([f]) => comes(f)), [['Loaves: post of 3'], ['Tide: post, story'], ['Waves: reel']]);
   assert.deepEqual(rows.map(([, n, w]) => `${n}: ${w}`), ['Loaves: A post to swipe through', 'Tide: A post and its story', 'Waves: A reel']);
   // the README's folder
-  assert.deepEqual(comes(blocks(text('README.md'), '').find((b) => b.startsWith('posts/')).split('\n').map((l) => /^ {2}(\S+\.(?:png|mp4))/.exec(l)?.[1]).filter(Boolean)), ['Loaves: post of 3', 'Tide: post, story', 'Waves: reel']);
+  assert.deepEqual(comes(blocks(text('README.md'), '').find((b) => b.startsWith('posts/')).split('\n').map((l) => /^ {2}(\S+\.(?:png|mp4))/.exec(l)?.[1]).filter(Boolean)), ['Loaves: post of 3', 'Night: post of 10', 'Tide: post, story', 'Waves: reel']);
   // the reference's table
   const table = [...REFERENCE.matchAll(/^\| (`[^|]+\.png`[^|]*) \| ("[^|]*) \|$/gm)].map(([, f, says]) => [comes([...f.matchAll(/`([^`]+)`/g)].map((m) => m[1])), says]);
   assert.deepEqual(table.map(([c]) => c), [['Tide: post, story'], ['Loaves: post of 3'], ['Rye: post of 2'], ['Loaf 1: post', 'Loaf 2: post'], ['Tide: post']]);

@@ -29,7 +29,8 @@ It prints an address, opens it in your browser, and stays there until you stop i
 | `--base /path` | under this path, behind a server of your own |
 | `--picks FILE` | what is picked on the page is written into this file in the folder, as `{ "picks": ["tide"], "at": "…" }` |
 | `--no-open` | don't open the browser |
-| `--check` | don't open a page: say [what gets covered](#what-gets-covered), in words |
+| `--slides FOLDER` | don't open a page: cut [one long picture](#one-long-picture) into the pictures of a post, as files |
+| `--check` | don't open a page: say [what gets covered](#what-gets-covered), in words, and [what is wrong at the cuts](#the-cuts) of a post with several pictures |
 | `--picture FILE` or `FOLDER/` | don't open a page: write [pictures](#pictures-from-the-command-line) |
 | `--ground COLOUR`, `--at SECONDS` | for those pictures |
 | `--out FOLDER` | don't open a page: write it into this folder as [plain files](#the-page-as-plain-files) |
@@ -53,6 +54,16 @@ It is read four folders deep. A picture is a `.png`, `.jpg`, `.jpeg`, `.webp`, `
 | `rye-post-1.png`, `rye-post-2.png` | "Rye", the same without a folder: the number stands behind the kind |
 | `loaf-1.png`, `loaf-2.png` | "Loaf 1" and "Loaf 2", two designs: a number without a kind is a part of the name |
 | `tide-post-v2.png`, `tide-post-v3.png` | "Tide", and only the third version |
+
+### One long picture
+
+A post to swipe through may lie there as one long picture, as wide as all of its pictures side by side: `night-post.png` with 10800 x 1440 is a post of ten. Unposted cuts it by itself, to the dot, and shows it like any other post. It goes by the shape: something wider than Instagram takes as one (1.91 to 1), into which 3:4, 4:5 or square pictures fit evenly, up to 20 of them. For anything else say how many: `"slides": 2` in [unposted.json](#unpostedjson). `"slides": 1` leaves a wide one whole.
+
+```sh
+npx github:pxlshpr/Unposted ./posts --slides ready/
+```
+
+This writes them as files, ready to upload: `night-01.png` to `night-10.png`, with every dot they have in the long one. With `--view "a=night"` only of that design.
 
 **What is left out** on purpose: names that begin with `.` or `_`, or with the word `avatar`, `profile`, `icon`, `logo`, `favicon`, `cover` or `thumb`; `node_modules`; whatever is narrower than 200 pixels; and pictures and pages that Unposted has made itself. What can't be shown is named when the command starts, and why: a broken file, or one of a kind that not every browser shows (HEIC, TIFF, DNG; AVI, MKV).
 
@@ -101,7 +112,7 @@ It lies in the folder. All of it is optional, and paths are from the folder.
 | `hello` | said once on a phone, beside the row of designs, until it is touched |
 | `says` | the line under the title when the page's address is sent in a chat (`--out`) |
 
-**One of the `designs`** has an `id`, and if you like a `name`, a `note` (a line under the name), a `caption` (words, or the name of a `.txt`), a `sticker` and `counts` of its own. `post`, `story` and `reel` are a file each, or a list of files to swipe through. What isn't said is found by [the names](#the-folder), so `{ "id": "tide", "name": "Low tide" }` is enough for a design that lies there as `tide-post.png`. When its folder is called otherwise than its `id`, `folder` says how.
+**One of the `designs`** has an `id`, and if you like a `name`, a `note` (a line under the name), a `caption` (words, or the name of a `.txt`), a `sticker` and `counts` of its own. `post`, `story` and `reel` are a file each, or a list of files to swipe through. `slides` is how many pictures of a post its only file is, when that is [one long picture](#one-long-picture). What isn't said is found by [the names](#the-folder), so `{ "id": "tide", "name": "Low tide" }` is enough for a design that lies there as `tide-post.png`. When its folder is called otherwise than its `id`, `folder` says how.
 
 ### Not for Instagram
 
@@ -170,7 +181,21 @@ Swipe through them as on Instagram. It is the browser's own scrolling, so it fee
 
 **The strip** is all of them in a row as one long picture, as you may have drawn it. Push it along with a finger, or double-tap to come closer. "The cuts" in the settings draws a line where one ends and the next begins. Two strips lie one above the other and move together. **The sheet** is all of them small on one page. A tap on a picture in either opens it in the feed, and the star under it picks that one alone: "slide 3 of this one, slide 5 of that one". The star above picks the whole post, and offers "Only slide 3" for a moment.
 
-**Room at the edge** ("Bleed" in the settings) makes the picture's own edge grow outward, so that what is in it sits further in and away from the buttons. "Save this picture" writes the result in the post's own size.
+**Room at the edge** ("Bleed" in the settings) makes the picture's own edge grow outward, so that what is in it sits further in and away from the buttons. "Save it with this" writes the result in the post's own size.
+
+### To post it
+
+Two buttons get a post off the page, under the sheet on a phone and in the settings of every other view: **Save all 10** and **Copy caption**.
+
+On a phone the files go to the phone's own sheet for sharing, where an iPhone offers "Save 10 Images": all of them at once and in their order. They are the files as they lie in the folder, byte for byte, and named so that they sort (`night-01.png` to `night-10.png`); a long picture is cut. A film is saved the same way. On a computer they go into the downloads.
+
+A phone lets a page do that only when its address begins with https, and the one that `--share` prints doesn't. With [Tailscale](https://tailscale.com) on the computer and on the phone it takes one line, and nobody but your own devices gets there:
+
+```sh
+tailscale serve --bg --https=8549 http://127.0.0.1:8540          # then https://your-computer.your-tailnet.ts.net:8549
+```
+
+Any port that is free will do (`tailscale serve status` lists the ones that aren't), but not 443, 8443 or 10000: those are the three that Tailscale can open to the whole internet, and on your computer one of them may be open already.
 
 **Save this view** writes a PNG of what stands on the stage: the device, or both of them, with the posts in them. Of a strip it is all of it, from the first picture to the last.
 
@@ -182,9 +207,19 @@ In an opened post, a story and a reel, Instagram's buttons and words stand on th
 - **Lies on something in the picture**: edges run through what is under it, of a letter or a shape.
 - **The profile's grid cuts into something**: a letter or a shape that stands inside the picture reaches into what is cut off on the left or the right.
 
-It shows them on the page, in words and as marks (`marks=1`, blue for what is fine and pink for what isn't), and prints them with `--check`. Of a post with several pictures it looks at the first. It doesn't look at films.
+It shows them on the page, in words and as marks (`marks=1`, blue for what is fine and pink for what isn't), and prints them with `--check`. Of a post with several pictures it looks at every one, and says which. It doesn't look at films.
 
 It knows light from dark, and nothing of what a picture means. A heart on a loaf is worth a look, a name on an address is worth a change.
+
+### The cuts
+
+Where a post's pictures belong together, as one long strip, it also looks at both sides of every cut:
+
+- **Something goes on 8 pixels lower**: a line, a band or an edge runs over the cut, and on the next picture it isn't where it left off. Counted in the pixels of a picture 1080 wide.
+- **The cut goes through something fine**: small things of one size that stand on one line, as letters do. If they are words, nobody can read them on either picture. Between two words it says nothing.
+- **Nothing runs across from 4 to 5**: only when most of the other cuts have something running over them. It may well be meant: a strip can take a breath.
+
+It sees dots and no meaning, so here is what it can't tell. Letters higher than 130 pixels are drawing to it, and it doesn't mind when they are cut. A photo, or something drawn by hand, may be a little off without its noticing: for that it needs a clear edge. And what goes on where it should isn't yet good to look at. We tried it on cuts that were wrong on purpose: it saw 81 of 84 that went through a word, in five typefaces and six sizes, and it said nothing wrong of 65 cuts in eight strips.
 
 ## Pictures from the command line
 

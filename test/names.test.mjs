@@ -1,6 +1,6 @@
 // The tool's own look and Instagram's screens live on one page: a class of the one that the other uses too would dress it wrongly.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const file = (f) => readFileSync(new URL(`../web/${f}`, import.meta.url), 'utf8');
@@ -22,4 +22,15 @@ test('nor one of the page’s that explains it, and none of those means somethin
   assert.deepEqual([...page].filter((c) => theirs.has(c) && !TOGETHER.has(c)), []);
   const SHARED = new Set(['slot', 'dusk', 'on', 'bad', 'go', 'second', 'devices', 'screens', 'ab', 'slide', 'pull', 'crew', 'shape', 'at-device', 'at-line', 'at-pill']);        // the controls themselves
   assert.deepEqual([...page].filter((c) => look.includes(c) && !SHARED.has(c)), []);
+});
+
+test('what one file has from another it has asked for: a name that is forgotten may be the browser’s own, and does something else', () => {
+  const files = readdirSync(new URL('../web/', import.meta.url)).filter((f) => f.endsWith('.js') && f !== 'flick.js'), bare = (s) => s.replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, ' ');
+  const code = new Map(files.map((f) => [f, bare(file(f))])), given = new Set([...code.values()].flatMap((s) => [...s.matchAll(/^export (?:async )?(?:function\*?|const|let|class) ([\w$]+)/gm)].map((m) => m[1])));
+  assert.ok(given.size > 60, `${given.size} found`);
+  for (const [f, s] of code) {
+    const asked = new Set([...s.matchAll(/import \{([^}]*)\}/g)].flatMap((m) => m[1].split(',').map((n) => n.trim().split(/ as /).at(-1))));
+    const missing = [...given].filter((n) => !asked.has(n) && new RegExp(`(?<![.\\w$'"\`])${n}\\(`).test(s) && !new RegExp(`(?:function\\*? |const |let |var |class |[{,(]\\s*)${n}\\b(?!\\()|\\b${n} = |(?:function\\*?|get|set) ${n}\\b|^\\s*(?:static |async |#)*${n}\\([^)]*\\) \\{`, 'm').test(s));
+    assert.deepEqual(missing, [], f);
+  }
 });

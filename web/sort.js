@@ -11,7 +11,19 @@ export const title = (s) => { const t = s.replace(/[-_]+/g, ' ').trim(); return 
 const last = (p) => p.slice(p.lastIndexOf('/') + 1), above = (p) => p.slice(0, Math.max(0, p.lastIndexOf('/')));
 
 /** Several files that are one post, story or reel, in the order they are given. */
-export const item = (files) => ({ w: files[0].w, h: files[0].h, files: files.map((f) => ({ src: f.src, film: !!f.film, w: f.w, h: f.h, v: f.v })) });
+export const item = (files) => ({ w: files[0].w, h: files[0].h, files: files.map((f) => ({ src: f.src, film: !!f.film, w: f.w, h: f.h, v: f.v, ...(f.part ? { part: f.part } : {}) })) });
+
+const SHAPES = [3 / 4, 4 / 5, 1], MOST = 20;                                            // the shapes of a post's pictures, the usual one first, and how many there can be
+/** How many pictures of a post a long one is, by its shape alone: 1, unless it is wider than any single one can be (1.91 to 1) and so many of them stand in it side by side. */
+export function slides({ w, h }) {
+  if (!(w / h > 1.95)) return 1;
+  const all = SHAPES.map((r) => ({ n: Math.round(w / h / r), r })).filter(({ n, r }) => n <= MOST && Math.abs(w / h / r / n - 1) < 0.004);
+  return (all.find(({ n }) => (w / n) % 1080 === 0) ?? all[0])?.n ?? 1;
+}
+/** The pictures of a post. A long one is several: each gets the part of it that it is. said: how many the only one is, when somebody says so. */
+export const post = (files, said) => item(files.flatMap((f) => { const n = (files.length === 1 && said) || (f.film ? 1 : slides(f)); return n < 2 ? [f] : Array.from({ length: n }, (_, i) => ({ ...f, w: f.w / n, part: [i, n] })); }));
+/** And back: the files that a post was made of. */
+export const uncut = ({ files }) => files.filter((f) => !f.part?.[0]).map(({ part, ...f }) => ({ ...f, w: f.w * (part?.[1] ?? 1) }));
 
 /** What a picture or a film is, by its shape alone. */
 export const kindOf = (f) => (f.w / f.h > 0.65 ? 'post' : f.film ? 'reel' : 'story');
@@ -45,7 +57,7 @@ export function sort(files, whole = 'post') {
     for (const kind of ['post', 'story', 'reel']) {
       const newest = new Map();                                                        // of several versions of one picture only the newest is shown
       for (const f of g.files) if (f.kind === kind && (!newest.has(f.stem) || newest.get(f.stem).version < f.version)) newest.set(f.stem, f);
-      if (newest.size) d[kind] = item([...newest.values()].sort((a, b) => natural(a.order, b.order)));
+      if (newest.size) d[kind] = (kind === 'post' ? post : item)([...newest.values()].sort((a, b) => natural(a.order, b.order)));
     }
     if (!d.reel && d.story?.files[0].film) d.reel = d.story;
     if (!d.story && d.reel) d.story = d.reel;

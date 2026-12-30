@@ -1,13 +1,15 @@
 // The page: one post, or two against each other, in the device and the screen that were asked for.
 
 import { crew, icon, outline } from './art.js';
-import { bleed, blob, HOWS, SHAPES } from './bleed.js';
+import { bleed, blob, HOWS, SHAPES, unpacked } from './bleed.js';
 import { cropped, judge, light, marks } from './checks.js';
+import { slide } from './cut.js';
 import { DEVICES, device } from './devices.js';
 import { safe, SCREENS } from './instagram.js';
 import { again, atOnce, glide, LAST, later as after, moves, settle } from './move.js';
 import { hand, SOON } from './hand.js';
 import { patch } from './patch.js';
+import { counted, edge, remarks, seam } from './seams.js';
 import * as slides from './slides.js';
 import { Stage } from './stage.js';
 import { format, parse } from './state.js';
@@ -83,11 +85,12 @@ async function load() {
   panel();
   if (begins && S.full) ours();
   if (begins && moves()) pair.one.enter({ ship: shipAt() });
-  setTimeout(inspect, 250);
+  setTimeout(() => inspect(wanted()), 250);
 }
 
 /* ---- The picture as it is to be shown, with its bleed ---- */
-const picture = async (f) => { const i = new Image(); i.src = src(f); await i.decode(); return i; };
+const picture = async (f) => { const i = new Image(); i.src = await slide({ ...f, src: src(f) }); return unpacked(i); };
+const idOf = (files) => files.map((f) => (f.part ? `${f.src}#${f.part}` : f.src)).join('|');
 
 /** What a design has for a kind of screen. When it has nothing of its own there, what Instagram makes of the rest: a post in a story stands in the middle, on its own colour. */
 function itemOf(d, kind = kindOf()) {
@@ -116,7 +119,7 @@ const ofSide = (side) => (side === 'b' && S.j != null ? 'j' : 'i'), nth = (d, i 
 function faceOf(d, item = shown(d), i) {
   if (!item) return { id: 'none', files: [], at: 0, ratio: 0.8, alt: '', bleed: null };
   const files = S.screen === 'grid' && !(item.files[0].film) ? item.files.slice(0, 1) : item.files;
-  return { id: files.map((f) => f.src).join('|'), files, at: Math.min(nth(d, i), files.length - 1), ratio: item.w / item.h, alt: d.name, bleed: item.bleed, little: () => [...$('strip').children].find((t) => t.dataset?.id === d.id)?.querySelector('video, img') };
+  return { id: idOf(files), files, at: Math.min(nth(d, i), files.length - 1), ratio: item.w / item.h, alt: d.name, bleed: item.bleed, little: () => [...$('strip').children].find((t) => t.dataset?.id === d.id)?.querySelector('video, img') };
 }
 
 /** A line about it: a shirt may have one of its own. */
@@ -148,12 +151,19 @@ function show(view, d, w, how, side) {
   view.show({
     device: dev, form, screen: alone() && S.screen !== 'picture' ? 'bare' : S.screen, dark: dark(), chrome: S.chrome || S.full, item: item && { w: item.w, h: item.h, files: item.files.map(() => 0) }, account: L.account, caption: words(d), counts: { ...L.counts, ...d.counts },
     ago: L.ago, sticker: d.sticker, time: '9:41', face: faceOf(d, item, S[ofSide(side)]),
-    tiles: S.screen !== 'grid' ? [] : [d, ...L.designs.filter((x) => x !== d && x.post)].slice(0, 6).map((x) => { const i = shown(x, 'post'); return i?.files[0].film === false ? { src: x === d ? '' : tile(i) || i.files[0].src, ours: x === d } : null; }).filter(Boolean),
+    tiles: S.screen !== 'grid' ? [] : [d, ...L.designs.filter((x) => x !== d && x.post)].slice(0, 6).map((x) => { const i = shown(x, 'post'); return x === d ? { src: '', ours: true } : i?.files[0].film === false ? { src: tile(i) || (i.files[0].part ? NOTHING : i.files[0].src) } : null; }).filter(Boolean),
   }, how);
-  const sig = `${view.sig}|${S.marks}|${d.id}|${lights.has(key(d))}`;
-  if (view.marked !== sig) { view.marked = sig; view.marks(S.marks && !alone() && !form ? marks(view.layer.over, lights.get(key(d)), S.screen === 'home') : ''); }
+  marking(view, d, nth(d, S[ofSide(side)]));
   view.root.classList.toggle('cuts', S.marks && !!form);
   for (const b of view.root.querySelectorAll('.nth')) b.classList.toggle('on', S.picks.includes(`${d.id}/${b.dataset.nth}`));
+}
+
+/** Where Instagram's buttons and words lie on the picture that is seen: pink where that is worth a look. */
+function marking(view, d, i) {
+  const on = S.marks && !alone() && !view.dev.air, p = lights.get(`${key(d)}/${i}`), sig = `${view.sig}|${on}|${d.id}|${i}|${!!p}`;
+  if (view.marked === sig) return;
+  view.marked = sig;
+  view.marks(on ? marks(view.layer.over, p, S.screen === 'home' && !i) : '');
 }
 
 let before = '';
@@ -206,6 +216,7 @@ for (const v of pair.views) v.turned = (view, i) => {
   const k = ofSide(view.side);
   if (S[k] === i) return;
   S[k] = i;
+  if (S.marks) marking(view, find(S[view.side]), i);
   about();
   soon();
   address();
@@ -221,7 +232,8 @@ function soon() {
     if (o) ahead(other, true);
     pair.one.beneath(two && flips() ? other : null);
     for (const d of [beside(1), beside(-1)]) if (d) ahead(faceOf(d));
-    if (d) for (const kind of ['post', 'story', 'reel']) if (itemOf(d, kind)) { const it = shown(d, kind); ahead({ ...faceOf(d, it), id: it.files.map((f) => f.src).join('|'), files: it.files, at: 0 }); }
+    if (L.demo) inspect([d, o].filter((x) => x && !finds.has(x.id) && !line.includes(x.id) && looks !== x.id));
+    if (d) for (const kind of ['post', 'story', 'reel']) if (itemOf(d, kind)) { const it = shown(d, kind); ahead({ ...faceOf(d, it), id: idOf(it.files), files: it.files, at: 0 }); }
   }, pair.one.pixels.on ? 760 : 300);
 }
 
@@ -252,6 +264,7 @@ function bars() {
   const at = $('screens').querySelector('.on'), long = $('screens').scrollWidth > $('screens').clientWidth + 1;
   if (at && long) $('screens').scrollTo({ left: at.offsetLeft + at.offsetWidth / 2 - $('screens').clientWidth / 2, behavior: moves() && !first ? 'smooth' : 'auto' });
   if (two) glide($('ab'), 'at-pill');
+  off();
   strip();
   soon();
   const f = kindOf() === 'picture' ? [] : finds.get(d?.id) ?? [];
@@ -280,17 +293,18 @@ function about() {
 /* The row's little pictures, made once and one after the other: a phone needn't hold a dozen full ones for them. */
 const little = new Map();
 let making = Promise.resolve();
+const tileId = (i) => `${idOf(i.files.slice(0, 1))}|${i.bleed ? JSON.stringify(i.bleed) : ''}`, NOTHING = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 function tile(item) {
-  const f = item.files[0], id = `${f.src}|${item.bleed ? JSON.stringify(item.bleed) : ''}`;
+  const f = item.files[0], id = tileId(item);
   if (!little.has(id)) {
     little.set(id, '');
     making = making.then(async () => {
       const i = new Image();
-      i.src = f.src;
-      await i.decode();
-      const c = bleed(i, item.bleed ?? {}, 420);
-      little.set(id, URL.createObjectURL(await blob(c, 'image/jpeg', 0.88)));
+      i.src = await slide(f);
+      await unpacked(i);
+      little.set(id, URL.createObjectURL(await blob(() => bleed(i, item.bleed ?? {}, 420), 'image/jpeg', 0.88)));
       for (const t of $('strip').querySelectorAll('img')) if (t.dataset.of === id) { t.src = little.get(id); shows.set(t.closest('.thumb').dataset.id, t.src); }
+      if (f.part && S.screen === 'grid') draw({ plain: true });                             // in the grid there was nothing of it until now
     }).catch(() => little.delete(id));
   }
   return little.get(id);
@@ -305,7 +319,7 @@ function strip() {
     rowSig = sig;
     for (const e of row.querySelectorAll('.shot')) { was.set(e.parentElement.dataset.id, e.offsetWidth); window.gsap?.killTweensOf(e); e.style.width = ''; }
     patch(row, (P.own ? `<button class="thumb mine" data-is="+" data-act="add"><span class="shot">${icon('plus')}<b>Yours</b></span><span class="label">Put in your own<small>Or drop them anywhere here</small></span></button>` : '') + all.map((d) => {
-      const i = shown(d, kind), f = i?.files[0], id = f && !f.film ? `${f.src}|${i.bleed ? JSON.stringify(i.bleed) : ''}` : '', now = id && (tile(i) || shows.get(d.id));
+      const i = shown(d, kind), f = i?.files[0], id = f && !f.film ? tileId(i) : '', now = id && (tile(i) || shows.get(d.id));
       if (now) shows.set(d.id, now);
       const pic = !i ? '' : f.film ? `<video data-is="${safe(f.src)}" src="${safe(f.src.endsWith('/') ? f.src + 'plain.mp4' : f.src)}#t=0.5" muted playsinline preload="metadata"></video>` : `<img data-of="${safe(id)}" ${now ? `src="${now}"` : ''} alt="">`;
       return `<button class="thumb" data-id="${safe(d.id)}" data-is="${safe(d.id)}" aria-label="${safe(d.name)}"><span class="shot" style="--ratio:${i ? (i.w / i.h).toFixed(4) : 0.8}">${pic}</span><span class="label" dir="auto">${safe(d.name)}<small>${safe(noteOf(d))}</small></span><span class="tag" hidden></span><span class="star" hidden>${icon('starred', 1)}</span></button>`;
@@ -351,15 +365,16 @@ function panel() {
   ${row('frame', 'The device around it', 'Off: only its screen', S.frame)}${row('chrome', 'Instagram’s screen', 'Off: only the picture, where it stands', S.chrome)}
   <div class="opt"><span>Instagram in${dusk ? '<small>Something on this device darkens pages. Turn it off for this page to see Light as it is.</small>' : ''}</span>${seg('dark', [{ id: 'light', name: 'Light' }, { id: 'dark', name: 'Dark' }], dark() ? 'dark' : 'light')}</div>
   ${L.checks === false ? '' : row('marks', 'What gets covered', 'Marks where Instagram’s buttons and words stand on the picture', S.marks)}</section>`}
+  ${posted && d?.[kind] ? `<section data-is="off"><h2>To post it <span>${safe(d.name)}</span></h2>${offers(d, kind)}</section>` : ''}
   <section data-is="snap"><h2>As a picture <span>${S.b && S.side === 'both' ? 'Both of them' : 'The view'}, as a PNG</span></h2>
   <div class="two">${seg('ground', GROUNDS, ground)}</div>${maker('snap', 'Save this view')}</section>
   ${P.own ? yours(d) : ''}
-  ${f.length ? `<section data-is="finds"><h2>To look at in “${safe(d.name)}”</h2><ul class="finds">${f.map((x, i) => `<li><button data-act="find" data-v="${i}"><span>${safe(x.says)}<small>${safe(x.at)}</small></span></button></li>`).join('')}</ul></section>` : ''}
+  ${f.length ? `<section data-is="finds"><h2>To look at in “${safe(d.name)}”</h2><ul class="finds">${f.map((x, i) => `<li><button data-act="find" data-v="${i}"><span>${safe(x.says)}<small>${safe(x.at)}${x.pics ? `, ${which(x.pics, it?.files.length)}` : ''}</small></span></button></li>`).join('')}</ul></section>` : ''}
   ${posted && it && !film && !all ? `<section data-is="bleed"><h2>Bleed <span>${safe(d.name)}, ${what}</span></h2><p class="quiet">Carries the picture’s own edge outward, so what is in it sits further in.</p>
   <div class="slide"><span class="pull" style="--at:${b.room * 4}%;--n:${b.room / 25}"><img src="ship.svg" alt=""><input type="range" min="0" max="25" step="1" value="${b.room}" aria-label="Room at the edge" data-act="room"></span><output>${b.room} %</output></div>
   <div class="two">${seg('how', HOWS, b.how)}<div class="lean" role="group" aria-label="Where it leans to">${[0, 50, 100].map((y) => [0, 50, 100].map((x) => `<button data-act="lean" data-v="${x}:${y}" class="${b.x === x && b.y === y ? 'on' : ''}" aria-label="${['Left', 'Middle', 'Right'][x / 50]}, ${['top', 'middle', 'foot'][y / 50]}"></button>`).join('')).join('')}</div></div>
   <div class="two">${seg('to', SHAPES.map((s) => ({ id: s.id, name: s.name })), b.to ?? '')}</div>
-  ${maker('save', 'Save this picture')}</section>` : ''}
+  ${maker('save', it.files.length > 1 ? 'Save them with it' : 'Save it with this')}</section>` : ''}
   ${pairs.length ? `<section data-is="pairs"><h2>Put side by side</h2><ul class="finds pairs">${pairs.map((p) => `<li><button data-act="pair" data-v="${p.i}"><span>${safe(find(p.a).name)} or ${safe(find(p.b).name)}?<small>${safe(p.why ?? '')}</small></span></button></li>`).join('')}</ul></section>` : ''}
   <section data-is="picks">${S.picks.length ? `<h2>Picked</h2><p>${S.picks.map((p) => safe(called(p))).join(', ')}</p><button class="go second" data-act="copy-picks">Copy my picks</button>` : ''}
   ${L.yours ? '' : '<button class="go second" data-act="copy-link">Copy a link to this view</button>'}</section>
@@ -414,33 +429,75 @@ const tuck = () => { if (innerWidth < 900 && $('panel').classList.contains('up')
 
 /* ---- What gets covered, looked at for every post while nothing else goes on ---- */
 const WHERE = [['post', 'iphone', 'Opened from a link'], ['post', 'iphone-small', 'Opened from a link, on a small iPhone'], ['story', 'iphone', 'As a story'], ['story', 'iphone-small', 'As a story, on a small iPhone'], ['reel', 'iphone', 'As a reel']];
-let looking = 0;
-async function inspect() {
+/** Of a post with several pictures, which of them that is said of. */
+const which = (all, n) => (all.length === n ? 'every picture' : `picture${all.length > 1 ? 's' : ''} ${counted(all)}`);
+/** Nothing is looked through while a hand is at it, or something still moves: that would be felt. */
+let stirred = -1e4, held = false;
+for (const n of ['pointerdown', 'pointermove', 'wheel', 'scroll', 'keydown']) addEventListener(n, (e) => { if (n !== 'pointermove' || e.buttons) stirred = performance.now(); }, { capture: true, passive: true });
+for (const n of ['touchstart', 'touchend', 'touchcancel']) addEventListener(n, (e) => { held = e.touches.length > 0; stirred = performance.now(); }, { capture: true, passive: true });     // one that rests on it, half way to the next
+const stirs = () => held || performance.now() - stirred < 500 || pair.views.some((v) => v.body.going), calm = async () => { do await new Promise((r) => setTimeout(r, stirs() ? 200 : 0)); while (stirs()); };
+let line = [], looks = '';
+/** Has these looked through, one after the other and before any that wait already. One that is being looked at just now is begun anew: something about it has changed. */
+async function inspect(all) {
   if (L.checks === false && !P.asked) return;                                           // for somebody who chooses, and doesn't make them
-  const turn = ++looking, box = document.createElement('div'), el = document.createElement('div');
+  line = [...new Set([...all.map((d) => d.id), ...line])];
+  if (looks) return;
+  try {
+    while (line.length) {
+      const d = find((looks = line.shift())), out = d && (await look(d));
+      if (out) await calm();
+      if (!out || line.includes(d.id)) continue;
+      finds.set(d.id, out);
+      if (d.id !== S.a && d.id !== S.b) continue;
+      bars();
+      if (S.marks) { for (const v of pair.views) v.marked = ''; draw(); }
+      if (seen()) panel();
+    }
+  } finally { looks = ''; }
+}
+/** On a website, of posts that are only an example, no more than what is looked at: a visitor's phone needn't fetch them all for this. */
+const wanted = () => { const ones = [find(S.a), find(S.b)].filter(Boolean); return L.demo ? ones : [...ones, ...L.designs]; };
+
+/** What there is to say about a design: [{ why, name, says, at, screen, on, i, pics }]. Null when it is to be looked at once more anyway. */
+async function look(d) {
+  const out = [], box = document.createElement('div'), el = document.createElement('div');
   box.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;contain:strict;width:1px;height:1px';
   box.append(el);
-  document.body.append(box);
-  for (const d of L.designs) {
-    const out = [];
-    for (const [screen, id, at] of WHERE) {
-      const kind = kindOf(screen), item = d[kind];
-      if (!item || item.files.some((f) => f.film) || (screen === 'reel' && item === d.story)) continue;
-      const i = await picture(item.files[0]).catch(() => null);
-      if (!i || turn !== looking) continue;
-      const b = S.bleed[key(d, kind)], p = light(b && (b.room || b.to) ? bleed(i, b, 720) : i);
-      lights.set(key(d, kind), p);
-      const lies = still(el, { device: device(id), screen, dark: false, chrome: true, item: { w: item.w, h: item.h, files: [0] }, account: L.account, caption: words(d), counts: { ...L.counts, ...d.counts }, ago: L.ago, tiles: [], sticker: d.sticker });
-      for (const j of judge(p, covered(lies))) if (!out.some((o) => o.screen === screen && o.name === j.name)) out.push({ ...j, screen, on: id, at });
+  for (const kind of ['post', 'story', 'reel']) {
+    const item = d[kind], b = S.bleed[key(d, kind)], many = item?.files.length > 1, found = new Map(), cuts = [];
+    if (!item || item.files.some((f) => f.film) || (kind === 'reel' && item === d.story)) continue;
+    // what lies on a picture lies on every one of a post: the screens are laid out once
+    document.body.append(box);
+    const places = WHERE.filter(([screen]) => kindOf(screen) === kind).map(([screen, id, at], n) => ({ screen, on: id, at, n, over: covered(still(el, { device: device(id), screen, dark: false, chrome: true, item: { w: item.w, h: item.h, files: item.files.map(() => 0) }, account: L.account, caption: words(d), counts: { ...L.counts, ...d.counts }, ago: L.ago, tiles: [], sticker: d.sticker })) }));
+    box.remove();
+    let last = null, ratio = 0;
+    for (const [i, f] of item.files.entries()) {
+      await calm();
+      if (line.includes(d.id)) return null;
+      const one = await picture(f).catch(() => null);
+      if (!one) { last = null; continue; }
+      const im = b && (b.room || b.to) ? bleed(one, b, 1080) : one, p = light(im), names = new Set();
+      lights.set(`${key(d, kind)}/${i}`, p);
+      for (const { over, n, ...where } of places) for (const j of judge(p, over)) {
+        const id = `${n}|${j.name}|${j.why}`;
+        if (names.has(j.name)) continue;                                                // on a small iPhone too, then
+        names.add(j.name);
+        if (found.has(id)) found.get(id).pics.push(i + 1); else found.set(id, { ...j, ...where, n, i, pics: [i + 1] });
+      }
+      if (!many) continue;
+      const r = (im.naturalWidth || im.width) / (im.naturalHeight || im.height), [left, right] = [edge(im, 0), edge(im, 1)];
+      if (i) cuts.push(last && Math.abs(r / ratio - 1) < 0.01 ? seam(last, left) : null);
+      last = right;
+      ratio = r;
     }
-    const p = lights.get(key(d, 'post')), c = p && cropped(p);
+    out.push(...[...found.values()].sort((p, q) => p.n - q.n).map(({ n, i, pics, ...f }) => (many ? { ...f, i, pics } : f)));
+    if (kind !== 'post') continue;
+    const p = lights.get(`${key(d, 'post')}/0`), c = p && cropped(p);
     if (c?.side) out.push({ screen: 'grid', on: 'iphone', says: `The profile’s grid cuts into something ${c.side === 'both' ? 'on both sides' : `on the ${c.side}`}.`, at: 'On the profile' });
-    if (turn !== looking) break;
-    finds.set(d.id, out);
-    await new Promise((r) => setTimeout(r, 0));
+    out.push(...remarks(cuts).map((r) => ({ ...r, screen: 'strip', at: 'The cuts' })));
+    if (item.files[0].part && !Number.isInteger(item.w)) out.push({ says: `The long picture can’t be cut into ${item.files.length} evenly. ${Math.round(item.w) * item.files.length} dots wide, it could.`, screen: 'strip', i: 0, at: 'The cuts' });
   }
-  box.remove();
-  if (turn === looking) { bars(); if (S.marks) { for (const v of pair.views) v.marked = ''; draw(); } if (seen()) panel(); }
+  return line.includes(d.id) ? null : out;
 }
 
 /* ---- Doing things ---- */
@@ -499,12 +556,57 @@ function bleedBy(patch, how) {
   S.bleed = { ...S.bleed, [k]: b };
   draw(how);
   clearTimeout(bleeding);
-  bleeding = setTimeout(inspect, 700);
+  bleeding = setTimeout(() => inspect([find(k.split('/')[0])]), 700);
 }
 async function save() {
   const d = now(), kind = kindOf(), it = itemOf(d), b = bleedOf(d, kind, it), all = [];
   for (const [i, f] of it.files.entries()) all.push(new File([await blob(bleed(await picture(f), b))], `${d.id}-${kind}${it.files.length > 1 ? `-${i + 1}` : ''}${b.room ? `-bleed${b.room}` : ''}.png`, { type: 'image/png' }));
   give(all);
+}
+/* ---- To post it: its files as they are, all at once and in their order ---- */
+/** How they can leave the page: 'share', a phone takes them; 'down', into the downloads; '' on a phone that lets no page do it unless its address is a safe one. */
+const door = () => (!matchMedia('(pointer: coarse)').matches ? 'down' : navigator.canShare ? 'share' : isSecureContext ? 'down' : '');
+const packs = new Map(), KINDS = { jpeg: 'jpg', quicktime: 'mov', 'svg+xml': 'svg' };
+/** They are fetched before anybody taps: a phone takes them only straight from a tap. → { files, n, many, wrong }, n being how many are there, wrong what went wrong. */
+function pack(d, kind) {
+  const it = d[kind], id = `${key(d, kind)}|${idOf(it.files)}`;
+  if (!packs.has(id)) {
+    const p = { id, files: [], n: 0, many: it.files.length, wrong: '' }, from = Date.now() - p.many * 1000;
+    if (packs.size > 1) packs.delete(packs.keys().next().value);
+    packs.set(id, p);
+    p.ready = Promise.all(it.files.map(async (f, i) => {
+      const r = await fetch(await slide({ ...f, src: `${src(f)}${f.src.endsWith('/') ? 'plain.mp4' : ''}` }));
+      if (!r.ok) throw new Error(`Picture ${i + 1} can’t be fetched`);
+      const b = await r.blob(), type = b.type.split(';')[0], ext = f.part ? 'png' : /^(blob:|data:)/.test(f.src) ? KINDS[type.split('/')[1]] ?? type.split('/')[1] : f.src.endsWith('/') ? 'mp4' : /\.(\w+)(\?|$)/.exec(f.src)[1].toLowerCase();
+      // named so that they sort, and each a second younger than the one before: so does a library that goes by the date
+      p.files[i] = new File([b], `${d.id}${kind === 'post' ? '' : `-${kind}`}${p.many > 1 ? `-${String(i + 1).padStart(2, '0')}` : ''}.${ext}`, { type, lastModified: from + i * 1000 });
+      p.n++;
+      offered();
+    })).catch((e) => { p.wrong = e.message; offered(); });
+  }
+  return packs.get(id);
+}
+/** The two buttons: all of its files, and its caption. The files are fetched when the buttons are seen, and until they are there the first one says how far it is. */
+function offers(d, kind = kindOf(), here = seen()) {
+  const { files } = d[kind], n = files.length, what = n > 1 ? `all ${n}` : files[0].film ? 'the film' : 'the picture', by = door(), p = here && by === 'share' && pack(d, kind), wait = p && p.n < p.many && !p.wrong;
+  const save = by ? `<button class="go" data-act="off"${wait ? ' aria-busy="true"' : ''}>${icon('save')}${wait ? (n > 1 ? `${p.n} of ${n}` : 'One moment…') : `Save ${what}`}</button>` : '', caption = d.caption ? '<button class="go second" data-act="words">Copy caption</button>' : '';
+  return `${by ? '' : `<p class="quiet">To save ${what}${n > 1 ? ' at once' : ''}, a phone wants an address that begins with https.</p>`}${save || caption ? `<div class="two">${save}${caption}</div>` : ''}`;
+}
+/** On a phone they are also under the sheet: that is the view from which a post goes on its way. */
+function off() {
+  const d = now(), on = S.screen === 'sheet' && innerWidth < 900 && !S.full && !!d?.post && !(S.b && S.side === 'both');
+  $('off').hidden = !on;
+  if (on) patch($('off'), offers(d, 'post', true));
+}
+const offered = () => { off(); if (seen()) panel(); };
+async function handOver() {
+  const p = pack(now(), kindOf()), share = door() === 'share';
+  if (!share) await p.ready;
+  if (p.wrong) { packs.delete(p.id); offered(); return say(`${p.wrong}. Tap once more`); }
+  if (p.n < p.many) return;                                                              // the button says how far it is
+  if (share && navigator.canShare({ files: p.files })) return navigator.share({ files: p.files }).catch((e) => { if (e.name !== 'AbortError') say('Your phone didn’t take them. Tap once more'); });
+  for (const f of p.files) { down(f); await new Promise((r) => setTimeout(r, 120)); }      // a browser that is given ten at once leaves some out
+  say(p.many > 1 ? `${p.many} files are in your downloads` : `Saved as ${p.files[0].name}`);
 }
 /** What stands on the stage, as a picture. */
 async function shoot() {
@@ -614,15 +716,16 @@ const back = () => (pair.close ? pair.far() : S.full ? whole(false) : up(false))
 const ACT = {
   on: (v) => set({ on: v }), frame: () => set({ frame: !S.frame }), chrome: () => set({ chrome: !S.chrome }), dark: (v) => set({ dark: v === 'dark' }), marks: () => set({ marks: !S.marks }),
   how: (v) => { bleedBy({ how: v }); panel(); }, lean: (v) => { const [x, y] = v.split(':').map(Number); bleedBy({ x, y }); panel(); }, to: (v) => { bleedBy({ to: v }); panel(); }, save: () => make('save', save), ground: (v) => { ground = v; panel(); }, snap: () => make('snap', shoot),
-  find: (v) => { const f = finds.get(now().id)[v]; tuck(); set({ screen: f.screen, on: f.on, marks: true, chrome: true }); },
+  find: (v) => { const f = finds.get(now().id)[v]; tuck(); set({ screen: f.screen, on: f.on ?? S.on, marks: true, chrome: true, ...(f.i != null && { [ofSide(side())]: f.i }) }); },
   pair: (v) => { const p = L.pairs[v]; tuck(); set({ a: p.a, b: p.b, side: innerWidth < 900 ? 'a' : 'both' }); },
   add: () => choosing('image/*,video/*', true, take), face: () => choosing('image/*', false, async ([f]) => { if (!f) return; await P.account({ picture: f }).catch(() => say('That picture can’t be shown in this browser')); await load(); }),
   swipe: async () => { const on = !L.designs.some((d) => d.id === 'swipe'); await P.swipe(on); S.b = ''; S.side = 'a'; await load(); if (on) set({ a: 'swipe' }, true, { ship: true }); else set({}); },
   remove: async () => { const d = now(), n = beside(1); if (S.b) Object.assign(S, { b: '', side: 'a' }); S.a = n.id; await P.remove(d); await load(); set({}, true, { ship: true }); },
   clear: async () => { await P.clear(); Object.assign(S, parse('')); await load(); set({}, true, { ship: true }); },
+  off: () => handOver(), words: () => copy(now().caption, 'The caption is copied'),
   'copy-link': () => copy(location.origin + link(), 'The link is copied'), 'copy-picks': () => copy(`My picks: ${S.picks.map(called).join(', ')}\n${location.origin + link()}`, 'Your picks are copied'),
 };
-$('inside').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && b.tagName === 'BUTTON') ACT[b.dataset.act]?.(b.dataset.v); });
+for (const id of ['inside', 'off']) $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && b.tagName === 'BUTTON') ACT[b.dataset.act]?.(b.dataset.v); });
 $('inside').addEventListener('input', (e) => {
   const { said } = e.target.dataset, d = now();
   if (said === 'account') { P.account({ name: e.target.value.trim() || 'yourname' }); L.account.name = e.target.value.trim() || 'yourname'; return draw({ plain: true }); }

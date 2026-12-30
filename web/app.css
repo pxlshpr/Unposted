@@ -92,6 +92,9 @@ a.brand::after { content: ""; position: absolute; inset: -9px; }                
 
 .two { display: flex; gap: 10px; margin-top: 12px; align-items: center; }
 .two > .seg { flex: 1; min-width: 0; }
+.off { padding: 6px 16px 8px; }
+.off > * { max-width: 420px; margin: 0 auto; }
+.off .quiet { margin-bottom: 8px; color: var(--soft); font-size: 14px; line-height: 19px; text-align: center; }
 .lean { flex: none; display: grid; grid-template-columns: repeat(3, 26px); padding: 4px; border-radius: 13px; background: var(--well); }
 .lean button { width: 26px; height: 26px; display: grid; place-items: center; }
 .lean button::before { content: ""; width: 6px; height: 6px; border-radius: 1.5px; background: var(--soft); opacity: .6; }

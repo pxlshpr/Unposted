@@ -8,7 +8,8 @@
     { "id": "seven", "name": "Seven sharp", "note": "The hour, as big as it goes", "post": "seven-post.png", "story": "seven-story.png" },
     { "id": "three", "name": "Three loaves", "note": "One to swipe through", "post": ["three-loaves-post-1.png", "three-loaves-post-2.png", "three-loaves-post-3.png"] },
     { "id": "night", "name": "Saturday night", "note": "Ten to swipe, one long picture", "caption": "Sunday’s bread begins on Saturday. Swipe through the night.\n\n#bakery #sourdough", "post": ["night-post-01.png", "night-post-02.png", "night-post-03.png", "night-post-04.png", "night-post-05.png", "night-post-06.png", "night-post-07.png", "night-post-08.png", "night-post-09.png", "night-post-10.png"] },
+    { "id": "queue", "name": "One long loaf", "note": "Ten more, and only one file", "caption": "The line on Sunday starts at the door. Swipe along to its end.\n\n#bakery #sourdough", "post": "queue-post.png", "slides": 10 },
     { "id": "waves", "name": "Waves", "note": "The same, moving", "reel": "waves-reel.mp4" }
   ],
-  "pairs": [{ "a": "tide", "b": "seven", "why": "The place, or the hour?" }]
+  "pairs": [{ "a": "tide", "b": "seven", "why": "The place, or the hour?" }, { "a": "night", "b": "queue", "why": "Which one would you swipe to its end?" }]
 }

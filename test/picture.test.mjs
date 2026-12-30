@@ -21,14 +21,14 @@ const wide = (b) => [b.readUInt32BE(16), b.readUInt32BE(20)], says = async (go) 
 test('a view is said as in the page’s address, and what isn’t there is told', () => {
   assert.equal(String(viewed('http://localhost:8540/#a=tide&s=story', list.designs)), 'a=tide&s=story');
   assert.equal(String(viewed('a=tide&on=duo', list.designs)), 'a=tide&on=duo');
-  for (const [words, no] of [['a=loop', /no design “loop”\. There are: tide, seven, three, night, waves/], ['s=feed', /no screen “feed”.*home, post/], ['on=iphone15', /no device “iphone15”.*iphone, iphone-max/], ['screen=story', /no word “screen”/]]) assert.throws(() => viewed(words, list.designs), no);
+  for (const [words, no] of [['a=loop', /no design “loop”\. There are: tide, seven, three, night, queue, waves/], ['s=feed', /no screen “feed”.*home, post/], ['on=iphone15', /no device “iphone15”.*iphone, iphone-max/], ['screen=story', /no word “screen”/]]) assert.throws(() => viewed(words, list.designs), no);
 });
 
 test('which pictures, and what they are called', async () => {
   const names = async (v) => (await wanted(v, list)).map((w) => w.file);
   assert.deepEqual(await names({ picture: 'x' }), ['x.png']);
-  assert.deepEqual(await names({ picture: 'shots/' }), ['tide-home', 'tide-story', 'seven-home', 'seven-story', 'three-home', 'night-home', 'waves-reel'].map((n) => `shots/${n}-iphone.png`));
-  assert.deepEqual(await names({ picture: 'shots/', view: 'on=duo' }), ['tide-home', 'tide-story', 'seven-home', 'seven-story', 'three-home', 'night-home', 'waves-reel'].map((n) => `shots/${n}-duo.png`));
+  assert.deepEqual(await names({ picture: 'shots/' }), ['tide-home', 'tide-story', 'seven-home', 'seven-story', 'three-home', 'night-home', 'queue-home', 'waves-reel'].map((n) => `shots/${n}-iphone.png`));
+  assert.deepEqual(await names({ picture: 'shots/', view: 'on=duo' }), ['tide-home', 'tide-story', 'seven-home', 'seven-story', 'three-home', 'night-home', 'queue-home', 'waves-reel'].map((n) => `shots/${n}-duo.png`));
   assert.deepEqual(await names({ picture: 'shots/', view: 'a=tide&b=seven&v=both&on=android' }), ['shots/tide-seven-home-android.png']);
   assert.deepEqual(await names({ picture: 'shots/', view: 'a=night&i=4' }), ['shots/night-home-iphone-4.png']);
   assert.deepEqual([await names({ picture: 'shots/', view: 's=strip' }), await names({ picture: 'shots/', view: 'a=night&b=three&v=both&s=sheet' })], [['shots/three-strip.png'], ['shots/night-three-sheet.png']], 'a strip is one of a post that has several pictures');
@@ -77,12 +77,23 @@ test('the pictures themselves, and one that lies among the posts is no post', as
   }
 });
 
+test('one long picture is cut into files, each as it is in there', async (t) => {
+  const out = join(top, 'cut');
+  let said;
+  try { said = await says(() => main([posts, '--slides', out])); } catch (e) { if (!/no browser here|open the page here/.test(e.message)) throw e; return t.skip(e.message); }
+  assert.deepEqual(readdirSync(out), Array.from({ length: 10 }, (_, i) => `queue-${String(i + 1).padStart(2, '0')}.png`));
+  assert.deepEqual([said[0], said.at(-1)], [join(out, 'queue-01.png'), 'One long loaf: 10 pictures of 1080 x 1440, in this order']);
+  for (const f of readdirSync(out)) { assert.deepEqual(wide(readFileSync(join(out, f))), [1080, 1440]); assert.deepEqual(await size(join(out, f)), { own: true }, 'one that lies among the posts is no post of its own'); }
+  await assert.rejects(main([posts, '--slides', out, '--view', 'a=night']), /“night” has a file for each picture already/);
+  await assert.rejects(main([join(posts, 'tide-post.png'), '--slides', out]), /no long picture here/);
+});
+
 test('the page as plain files: all of it, nothing of the folder’s own names, and only one at a time', async () => {
   const out = join(top, 'out'), w = await write({ where: [posts], out }), [page] = readdirSync(out).filter((f) => f.startsWith('page-'));
   assert.deepEqual(readdirSync(out).sort(), ['index.html', page]);
-  assert.equal(w.designs, 5);
+  assert.equal(w.designs, 6);
   const inPage = () => JSON.parse(/<script type="application\/json" id="list">(.*?)<\/script>/.exec(readFileSync(join(out, 'index.html'), 'utf8'))[1]), l = inPage(), files = l.designs.flatMap((d) => ['post', 'story', 'reel'].flatMap((k) => d[k]?.files ?? [])).map((f) => f.src);
-  assert.deepEqual(files.map((f) => f.replace(/\.(webp|png)$/, '')), ['tide-post', 'tide-story', 'seven-post', 'seven-story', 'three-post-1', 'three-post-2', 'three-post-3', ...Array.from({ length: 10 }, (_, i) => `night-post-${i + 1}`), 'waves-story.mp4', 'waves-story.mp4']);
+  assert.deepEqual(files.map((f) => f.replace(/\.(webp|png)$/, '')), ['tide-post', 'tide-story', 'seven-post', 'seven-story', 'three-post-1', 'three-post-2', 'three-post-3', ...Array.from({ length: 10 }, (_, i) => `night-post-${i + 1}`), ...Array(10).fill('queue-post-1'), 'waves-story.mp4', 'waves-story.mp4']);
   for (const f of [...files.map((f) => `files/${f}`), 'app.js', 'gsap.js', 'ship.svg', 'fonts/handjet.woff2']) assert.ok(existsSync(join(out, page, f)), f);
   for (const f of ['own.js', 'folder.js', 'picture.js', 'index.html']) assert.ok(!existsSync(join(out, page, f)), f);
   for (const f of readdirSync(join(out, page)).filter((f) => f.endsWith('.js')))                 // whatever a script asks for is there, but for the two other ways of getting posts

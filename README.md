@@ -28,8 +28,9 @@ A post looks right in the program it was made in. Then somebody opens it on a sm
 - **Posts to swipe through.** One picture a swipe, as on Instagram, on your phone from edge to edge. See the whole strip as one long picture, or go from one strip to the other at the same slide, with nothing else moving.
 - **Not only posts.** A poster, a shirt or a flyer can stand beside the posts, as it is, on [a tab of its own](docs/REFERENCE.md#not-for-instagram).
 - **Closer.** Double-tap a spot, and it comes close enough to read; then one finger moves it about. Two designs come closer together, so you always compare the same corner.
-- **What gets covered.** It looks at the picture itself and says which of Instagram's buttons and words land on something, and which of them can't be seen.
+- **What gets covered.** It looks at the picture itself and says which of Instagram's buttons and words land on something, and which of them can't be seen. Of a post to swipe through it looks at every picture, and at the cuts between them.
 - **Room at the edge.** The picture's own edge grows outward and its words move in. Save it like that.
+- **Off the page and into your phone.** All pictures of a post at once, as they are and in their order, and the caption to go with them.
 - **A link for every view.** The page's address holds the design, the device and the screen. Or save the view as a picture, the device with the post in it.
 
 Films play the way they do there, under everything that Instagram puts on top.
@@ -45,6 +46,7 @@ posts/
   loaves/1.png        a folder is one design: three pictures make a post to swipe through
   loaves/2.png
   loaves/3.png
+  night-post.png      one long picture, 10800 x 1440: it is cut into a post of ten
   waves.mp4           a reel
   avatar.png          the account's picture
   caption.txt         the words under it

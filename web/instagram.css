@@ -27,7 +27,7 @@
 .flight .m.under { z-index: 0; opacity: .001; pointer-events: none; }                    /* the other one of two: drawn, so that it is there at once, and not to be seen */
 .flight .media { display: block; width: 100%; height: 100%; object-fit: cover; }
 .flight canvas.media { object-fit: fill; }
-.flight .px { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; }
+.flight .px { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .flight .none { display: grid; place-items: center; background: #8885; color: inherit; font-size: 15px; }
 [data-hero].flies { overflow: visible !important; }
 .tile.flies { z-index: 3; }
@@ -35,7 +35,7 @@
 .mid:has(.flies) { z-index: 3; }
 /* While the screen changes its size a feed is as long as it takes: nothing on its way there is cut off at the foot of it. */
 .layer.on-its-way .scroll { bottom: -2400px; padding-bottom: 2400px; }
-.pic .badge { position: absolute; top: 14px; right: 14px; padding: 5px 10px; border-radius: 14px; background: rgba(12, 16, 20, .66); color: #fff; font: 500 12px/16px inherit; font-size: 12px; }
+.pic .badge { position: absolute; top: 14px; right: 14px; padding: 5px 10px; border-radius: 14px; background: rgba(12, 16, 20, .66); color: #fff; font: 500 12px/16px inherit; font-size: 12px; pointer-events: none; }
 
 /* Several pictures to swipe through. It is the browser that scrolls, one of them at a time however hard it is thrown, and gives way at the ends; while something of ours moves it (.led) it doesn't snap. */
 .flight .swipe { position: relative; width: 100%; height: 100%; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }

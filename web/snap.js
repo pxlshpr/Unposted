@@ -1,7 +1,7 @@
 // A view as a picture: what stands on the stage, the devices with the posts in them, as one PNG. The browser draws it itself: the page goes with its
 // styles and its pictures into an SVG, and that onto a canvas. Nothing of it leaves the browser.
 
-import { edgeColour } from './bleed.js';
+import { edgeColour, empty, unpacked } from './bleed.js';
 import { seen } from './pixels.js';
 import { box, UNDER } from './slides.js';
 
@@ -20,15 +20,20 @@ const INSTEAD = `.slot > .shade, .slot > .rim, .slot > .hair { display: none !im
 let styles;
 const css = () => (styles ??= Promise.all([...document.querySelectorAll('link[rel="stylesheet"]')].map(async (l) => (await fetch(l.href)).text())).then((all) => `${all.join('\n').replace(/@font-face\s*\{[^}]*\}/g, '')}\n${INSTEAD}`));
 
-/** What an element shows, as a picture that can be written into the page itself: no larger than it is seen. */
-function still(e, k) {
+/** What an element shows, as a picture that can be written into the page itself: no larger than it is seen. `lost` gets those that nothing came of. */
+function still(e, k, lost) {
   const what = seen(e), r = e.getBoundingClientRect();
   if (!what || !r.width) return null;
   const w = what.videoWidth || what.naturalWidth || what.width, h = what.videoHeight || what.naturalHeight || what.height, s = Math.min(1, Math.max((r.width * k) / w, (r.height * k) / h)), c = sheet(w * s, h * s), g = c.getContext('2d');
   g.imageSmoothingQuality = 'high';
   g.drawImage(what, 0, 0, c.width, c.height);
-  return c.width * c.height < 40000 ? c.toDataURL() : c.toDataURL('image/jpeg', 0.95);
+  if (empty(c)) lost.push(e);
+  return c.width * c.height < 40000 || clear(c) ? c.toDataURL() : c.toDataURL('image/jpeg', 0.95);
 }
+/** Whether something of it is see-through: a JPEG would have that black. */
+const clear = (c) => { const g = sheet(8, 8).getContext('2d'); g.drawImage(c, 0, 0, 8, 8); return g.getImageData(0, 0, 8, 8).data.some((n, i) => i % 4 === 3 && n < 250); };
+/** Every picture in them can be drawn. */
+const ready = (views) => Promise.race([wait(5000), Promise.all(views.flatMap((v) => [...v.root.querySelectorAll('img')]).filter((i) => i.src && !i.closest('.under') && !aside(i, i.closest('.swipe'))).map((i) => unpacked(i).catch(() => {})))]);
 
 /** Whether it is one of several, and not the one that is seen: it takes its place, and nothing more. */
 function aside(e, among) {
@@ -37,7 +42,7 @@ function aside(e, among) {
   return r.right < b.left + 1 || r.left > b.right - 1;
 }
 /** The same markup, standing by itself: pictures, films and drawings are pictures with their bytes in them, and what was scrolled is where it was. */
-function copy(root, k) {
+function copy(root, k, lost) {
   const c = root.cloneNode(true), from = [root, ...root.querySelectorAll('*')], to = [c, ...c.querySelectorAll('*')];
   from.forEach((e, i) => {
     const n = to[i];
@@ -46,7 +51,7 @@ function copy(root, k) {
     if (e.classList.contains('badge')) n.style.opacity = '';                             // as it is when somebody has just swiped
     if (!['IMG', 'VIDEO', 'CANVAS', 'FLICK-VIDEO'].includes(e.tagName)) return;
     if (e.classList.contains('px')) return n.remove();
-    const u = aside(e, e.closest('.swipe')) ? '' : still(e, k), p = document.createElement('img');
+    const u = aside(e, e.closest('.swipe')) ? '' : still(e, k, lost), p = document.createElement('img');
     p.className = n.className;
     p.style.cssText = n.style.cssText;
     if (e.tagName === 'FLICK-VIDEO' || e.tagName === 'VIDEO') p.style.objectFit = 'cover';
@@ -161,6 +166,7 @@ function light(colour) { const g = sheet(1, 1).getContext('2d'); g.fillStyle = c
 /** views: those on the stage. o: { dots: for each of a device's points, pad: the room around them in points, ground: a colour, or '' for none }. → a canvas, and `at`: what it covers of the page. */
 export async function snap(views, { dots = 3, pad = 40, ground = '' } = {}) {
   for (let n = 0; n < 12 && views.some((v) => v.body.going); n++) await wait(60);       // nothing is drawn on its way to somewhere
+  await ready(views);
   if (views[0].form) return laid(views, { dots, pad, ground, marks: views[0].root.classList.contains('cuts') });
   const stands = views.map((v) => ({ ...v.body.at }));                                   // as they stand now: everything goes by this, whatever the page does meanwhile
   const at = stands.map((b) => ({ x: b.x - b.left, y: b.y - b.top, r: b.x + b.w + b.right, b: b.y + b.h + b.foot + (b.desk > 0.5 ? 92 * b.k : 0) })), points = stands[0].w / views[0].layer.w, p = pad * points;
@@ -168,7 +174,12 @@ export async function snap(views, { dots = 3, pad = 40, ground = '' } = {}) {
   const seem = views.map((v) => { const p = seen(v.m.firstElementChild), r = v.flight.getBoundingClientRect(), n = p && [p.videoWidth || p.naturalWidth || p.width, p.videoHeight || p.naturalHeight || p.height]; return n?.[0] && r.width ? { r, of: tone(p, 0, 0, ...n) } : null; }).filter(Boolean);
   const all = document.createElement('div'), under = (g) => { for (const b of stands) body(g, b); }, o = views[0].root.getBoundingClientRect(), panes = views.flatMap((v) => [...v.root.querySelectorAll('.glass')]);
   // all of each, however closely somebody looks at it
-  const boxes = views.reduceRight((go, v) => () => v.whole(go), () => { all.append(...views.map((v) => copy(v.root, k))); return panes.map((e) => e.getBoundingClientRect()); })();
+  let boxes;
+  for (let n = 0, lost = [1]; lost.length && n < 8; n++) {                              // and once more, if a picture on it came to nothing
+    if (n) await wait(60);
+    lost = [];
+    boxes = views.reduceRight((go, v) => () => v.whole(go), () => { all.replaceChildren(...views.map((v) => copy(v.root, k, lost))); return panes.map((e) => e.getBoundingClientRect()); })();
+  }
   // The glass: what is under it is drawn first, by itself, and lies in it out of focus
   const glass = [...all.querySelectorAll('.glass')], one = 1 / points, frosted = (e) => !/^(none)?$/.test(getComputedStyle(e).backdropFilter ?? getComputedStyle(e).webkitBackdropFilter ?? '');
   if (panes.some(frosted)) {

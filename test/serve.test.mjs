@@ -33,7 +33,7 @@ test('the page, its scripts and the list are there', async () => {
     assert.ok(r.headers.get('content-type').startsWith(type), `${p}: ${r.headers.get('content-type')}`);
   }
   const l = await (await fetch(`${at}/list`)).json();
-  assert.deepEqual(l.designs.map((d) => d.id), ['tide', 'seven', 'three', 'night', 'waves']);
+  assert.deepEqual(l.designs.map((d) => d.id), ['tide', 'seven', 'three', 'night', 'queue', 'waves']);
   assert.equal(l.keeps, true);
   assert.ok(!JSON.stringify(l).includes(top), 'the list says nothing of where the folder is');
 });
@@ -66,6 +66,7 @@ test('what is picked is kept beside the posts, and another site can’t say it',
   assert.equal((await pick(['tide', 7, 'seven'], { origin: at })).status, 200);
   assert.deepEqual(JSON.parse(readFileSync(join(top, 'posts/picks.json'), 'utf8')).picks, ['tide', 'seven']);
   assert.equal((await pick(['waves'], { origin: 'https://elsewhere.example' })).status, 403);
+  assert.equal((await pick(['tide', 'seven'], { origin: 'https://mac.example:8549', 'x-forwarded-host': 'mac.example:8549' })).status, 200, 'an https address in front of it');
   assert.deepEqual(JSON.parse(readFileSync(join(top, 'posts/picks.json'), 'utf8')).picks, ['tide', 'seven']);
   assert.equal((await raw('/picks', { method: 'POST', body: '{' })).code, 500);
   assert.equal((await raw('/list', { method: 'POST', body: '{}' })).code, 405);

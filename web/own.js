@@ -1,7 +1,8 @@
 // Where the posts come from on a website: the demo's, until somebody puts in their own. Those stay where they are: this file reads them in the
 // browser, keeps them in the browser's own store so that a reload doesn't lose them, and has no way of sending them anywhere.
 
-import { kindOf, sort } from './sort.js';
+import { blob, unpacked } from './bleed.js';
+import { kindOf, slides, sort } from './sort.js';
 
 const MOST = 2160;                                                                     // a phone's photo is far larger than Instagram shows it, and too much for a phone to hold several of
 const HEAVY = 180e6;                                                                   // a film larger than this is shown, and not kept for the next time
@@ -67,13 +68,11 @@ const picture = async (file) => {
   try {
     const i = new Image();
     i.src = u;
-    await i.decode();
-    const [w, h] = [i.naturalWidth || 1080, i.naturalHeight || 1080], k = Math.min(1, MOST / w);
+    await unpacked(i);
+    const [w, h] = [i.naturalWidth || 1080, i.naturalHeight || 1080], k = Math.min(1, (MOST * slides({ w, h })) / w);       // a long one is several
     if (k === 1) return { blob: file, w, h };
-    const c = Object.assign(document.createElement('canvas'), { width: Math.round(w * k), height: Math.round(h * k) }), g = c.getContext('2d');
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(i, 0, 0, c.width, c.height);
-    return { blob: await new Promise((yes) => c.toBlob(yes, 'image/jpeg', 0.92)), w: c.width, h: c.height };
+    const to = { width: Math.round(w * k), height: Math.round(h * k) }, draw = () => { const c = Object.assign(document.createElement('canvas'), to), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height); return c; };
+    return { blob: await blob(draw, 'image/jpeg', 0.92), w: to.width, h: to.height };
   } finally { URL.revokeObjectURL(u); }
 };
 const film = (file) => new Promise((yes, no) => {

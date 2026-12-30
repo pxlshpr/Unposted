@@ -1,7 +1,7 @@
 // The rules that make posts out of files: the same ones for a folder on a computer and for what is put into the page in a browser.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { slug, sort } from '../web/sort.js';
+import { slides, slug, sort } from '../web/sort.js';
 
 const POST = [1080, 1350], STORY = [1080, 1920];
 const f = (path, [w, h] = POST) => ({ path, src: path, w, h, film: /\.(mp4|mov)$|\/$/.test(path), v: 1 });
@@ -29,6 +29,16 @@ test('a folder is one design, whatever its files are called', () => {
 
 test('of several versions only the newest is shown', () => {
   assert.deepEqual(said([f('loaf-v2.png'), f('loaf-v10.png'), f('loaf.png')]), [['loaf', 'Loaf', 'loaf-v10.png', '', '']]);
+});
+
+test('a long picture is several pictures of a post, by its shape', () => {
+  for (const [w, h, n] of [[10800, 1440, 10], [21600, 2880, 10], [5400, 1350, 5], [4320, 1080, 4], [4320, 1440, 4], [3240, 1080, 3], [2160, 1080, 2], [3240, 1440, 3], [21600, 1440, 20], [22680, 1440, 1], [10795, 1440, 10], [2160, 1440, 1], [1910, 1000, 1], [1080, 1350, 1], [1080, 1920, 1], [2500, 1000, 1]]) assert.equal(slides({ w, h }), n, `${w} x ${h}`);
+  const [d] = sort([{ path: 'night-post.png', src: 'n', film: false, w: 10800, h: 1440, v: 1 }]);
+  assert.deepEqual([d.post.w, d.post.h, d.post.files.length, d.post.files[3].part, d.post.files[3].w], [1080, 1440, 10, [3, 10], 1080]);
+  const [m] = sort([{ path: 'night/1.png', src: '1', film: false, w: 1080, h: 1440 }, { path: 'night/2.png', src: '2', film: false, w: 3240, h: 1440 }]);
+  assert.deepEqual(m.post.files.map((f) => f.part ?? null), [null, [0, 3], [1, 3], [2, 3]], 'one among others too');
+  const [s] = sort([{ path: 'long-story.png', src: 's', film: false, w: 10800, h: 1440 }]);
+  assert.equal(s.story.files.length, 1, 'only a post');
 });
 
 test('a film that Flick has turned into a folder is one file', () => {

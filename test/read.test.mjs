@@ -68,6 +68,19 @@ test('what isn’t for Instagram is what unposted.json says is a picture, and no
   await assert.rejects(read([top]), /"gone.png", in unposted.json, isn't there/);
 });
 
+test('one long picture: by its shape, or as many as somebody says', async () => {
+  put('queue.png', 'queue-post.png');
+  const n = async (o) => { if (o) say(o); const [d] = (await read([top])).designs; return [d.post.files.length, Math.round(d.post.w), d.post.files.at(-1).part ?? null]; };
+  assert.deepEqual(await n(), [10, 1080, [9, 10]]);
+  assert.deepEqual(await n({ designs: [{ id: 'queue' }] }), [10, 1080, [9, 10]]);
+  assert.deepEqual(await n({ designs: [{ id: 'queue', slides: 5 }] }), [5, 2160, [4, 5]]);
+  assert.deepEqual(await n({ designs: [{ id: 'it', post: 'queue.png', slides: 1 }] }), [1, 10800, null]);
+  put('a.png');
+  assert.deepEqual(await n({ designs: [{ id: 'it', post: 'a.png', slides: 2 }] }), [2, 540, [1, 2]], 'also one that nobody would take for it');
+  assert.deepEqual(await n({ designs: [{ id: 'it', post: ['a.png', 'queue.png'], slides: 3 }] }), [11, 1080, [9, 10]], 'of several files each goes by its own shape');
+  for (const slides of [0, 21, 2.5, '10']) { say({ designs: [{ id: 'queue', slides }] }); await assert.rejects(read([top]), /"slides", in unposted\.json, is how many/); }
+});
+
 test('what is wrong in it is said in words', async () => {
   put('a.png');
   for (const [post, says] of [['b.png', /"b.png", in unposted.json, isn't there/], ['../a.png', /outside the folder/], ['/etc/hosts', /outside the folder/], ['unposted.json', /is no picture or film/]]) {

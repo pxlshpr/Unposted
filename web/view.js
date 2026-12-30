@@ -8,6 +8,7 @@
 // of them as a strip or a sheet. And of two posts that are compared the other one lies ready under the one that is seen.
 
 import { draw } from './instagram.js';
+import { slide } from './cut.js';
 import { outside, shape } from './devices.js';
 import { icon } from './icons.js';
 import { LAST, later, moves, settle, Spring } from './move.js';
@@ -103,7 +104,7 @@ function parts(ig, hero) {
 const KEEP = 14, kept = new Map(), eyes = new WeakMap();
 /** When a picture can be seen without a moment's wait. It is asked once. */
 function sees(i) {
-  if (!eyes.has(i)) eyes.set(i, i.decode().catch(() => {}).then(() => { i.there = true; }));
+  if (!eyes.has(i)) eyes.set(i, (i.cuts ? slide(i.cuts).then((u) => { i.src = u; return i.decode(); }) : i.decode()).catch(() => {}).then(() => { i.there = true; }));
   return eyes.get(i);
 }
 
@@ -120,7 +121,7 @@ function media(f, by) {
   if (m) kept.delete(id);
   else {
     const one = (x, i) => {
-      const e = Object.assign(new Image(), { className: 'media', alt: f.alt ?? '', draggable: false, decoding: 'sync', fetchPriority: i === at ? 'high' : 'auto', src: x.src });
+      const e = Object.assign(new Image(), { className: 'media', alt: f.alt ?? '', draggable: false, decoding: 'sync', fetchPriority: i === at ? 'high' : 'auto', ...(x.part ? { cuts: x } : { src: x.src }) });       // a part of a long one is cut out of it when it is wanted
       return f.bleed ? Object.assign(document.createElement('canvas'), { className: 'media', of: e }) : e;
     };
     const e = !f.files.length ? el('span', 'media none', 'No picture for this one') : f.files.length > 1 ? Object.assign(el('div', 'swipe'), { many: f.files.length }) : f.files[0].film ? document.createElement('flick-video') : one(f.files[0], 0);
@@ -529,7 +530,10 @@ export class View {
     this.#to(face.at);
     this.#dots(true);
   }
+  /** One that still comes by pixels is there at once: a hand has begun to swipe it, or pulls it with a mouse. */
+  there() { if (this.pixels.on && !this.back && this.comes) { gsapless(this.pixels); this.pixels.stop(); } }
   #run(p, last, done, ease = 'sine.out') {
+    this.comes = p === 1;
     gsap.to(this.pixels, { p, duration: last, ease, overwrite: true, onUpdate: () => this.pixels.draw(this.pixels.p, this.win.w, this.win.h), onComplete: done });
   }
 
@@ -612,6 +616,7 @@ export class View {
   /** It is being moved: by a thumb, or by us. turned(view, i) is called as soon as another one is seen, and moved(view, rests) whenever it goes on, and once when it rests. */
   #scrolled(s) {
     if (s !== this.swipe || s.meant != null || this.zoom) return;
+    if (Math.abs(slides.along(s) - this.face.at) > 0.02) this.there();
     this.#dots();
     if (s.follows) return void (this.face.at = slides.index(s));
     if (s.goes == null) this.#turned(slides.index(s));

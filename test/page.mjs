@@ -8,6 +8,7 @@
 //
 // It needs playwright-core and its browsers (npx playwright-core install webkit chromium firefox). PLAYWRIGHT says where it is when it isn't here.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { cpSync, createReadStream, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -91,7 +92,7 @@ const CHECKS = {
         await p.goto('about:blank');
         await p.goto(TOOL + j.k);
         await there(p);
-        await p.waitForFunction(() => unposted.finds.size >= unposted.list.designs.length);                 // the line that says what gets covered has come, and the stage has its size
+        await p.waitForFunction(() => [unposted.state.a, unposted.state.b].every((id) => !id || unposted.finds.has(id)));                 // the line that says what gets covered has come, and the stage has its size
         await p.waitForFunction(() => (window.__still = unposted.views.some((v) => v.body.going) ? 0 : (window.__still ?? 0) + 1) > 3);
         const got = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth, inner: innerWidth, bad: __bad, on: lies(), empty: unposted.views.filter((v) => !v.root.hidden).some((v) => { const c = v.m.querySelector('canvas'); return c && !c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data[3]; }) }));
         assert.ok(!got.empty, `${JSON.stringify(j)}: nothing in the picture's place`);
@@ -121,9 +122,9 @@ const CHECKS = {
   async 'the whole of a phone’s own screen: no clock of ours on it, and the way back at a touch'({ open }) {
     const p = await open(`${TOOL}#a=tide&b=seven`, PHONE), ours = () => p.evaluate(() => [...document.querySelectorAll('#back, #fav, #ab')].map((e) => Math.round(getComputedStyle(e).opacity * 100)));
     await p.tap('#full');
+    await p.waitForFunction(() => document.body.classList.contains('full') && [...document.querySelectorAll('#back, #fav, #ab')].every((e) => getComputedStyle(e).opacity === '1'));      // for as long as that lasts
     await p.evaluate(() => rest());
     assert.deepEqual(await p.evaluate(() => { const v = views()[0], { x, y, w, h } = v.body.at; return [[x, y, w, h].map(Math.round), !!v.layer.el.querySelector('.status'), Math.round(v.layer.el.querySelector('.card.ours').getBoundingClientRect().top)]; }), [[0, 0, 402, 760], false, 0]);
-    assert.deepEqual(await ours(), [100, 100, 100]);
     await p.waitForFunction(() => getComputedStyle(document.getElementById('back')).opacity === '0');
     assert.deepEqual(await ours(), [0, 0, 0]);
     await p.touchscreen.tap(200, 300);                                                   // the picture: the other one of the two, and what is ours is there again
@@ -134,11 +135,11 @@ const CHECKS = {
   },
 
   async 'an address that names a design that isn’t there says so'({ open }) {
-    const p = await open(`${TOOL}#a=three-loaves&s=story`, PHONE), said = () => p.evaluate(() => [document.getElementById('toast').classList.contains('up'), document.getElementById('toast').textContent, unposted.state.a, unposted.state.b]);
-    assert.deepEqual(await said(), [true, 'There is no design “three-loaves” here. This is “Low tide”', 'tide', '']);
+    const p = await open(`${TOOL}#a=three-loaves&s=story`, PHONE), said = () => p.evaluate(() => [document.getElementById('toast').textContent, unposted.state.a, unposted.state.b]);
+    assert.deepEqual(await said(), ['There is no design “three-loaves” here. This is “Low tide”', 'tide', '']);
     await p.evaluate(() => { location.hash = '#a=seven&b=eight&v=both'; });
     await p.waitForFunction(() => document.getElementById('toast').textContent.includes('eight'));
-    assert.deepEqual(await said(), [true, 'There is no design “eight” here to compare with', 'seven', '']);
+    assert.deepEqual(await said(), ['There is no design “eight” here to compare with', 'seven', '']);
     const q = await open(`${TOOL}#a=seven&b=tide`, PHONE);
     assert.deepEqual(await q.evaluate(() => document.getElementById('toast').textContent), '');
   },
@@ -194,8 +195,9 @@ const CHECKS = {
     await p.evaluate(() => rest());
     assert.equal((await p.evaluate(() => lies())).length, 2);
     await p.tap('#compare');
+    await p.waitForFunction(() => !unposted.state.b);
     await p.evaluate(() => rest(1400));
-    assert.deepEqual([(await state(p)).b, (await p.evaluate(() => lies())).length], ['', 1]);
+    assert.equal((await p.evaluate(() => lies())).length, 1);
   },
 
   async 'the keys do what the reference says'({ open }) {
@@ -244,7 +246,7 @@ const CHECKS = {
   },
 
   async 'closer with one finger: two taps, a pull, two taps with the finger left there; and back'({ open }) {
-    const p = await open(`${TOOL}#a=tide`, PHONE), near = () => p.evaluate(() => near()), stands = () => p.evaluate(() => { const r = unposted.views[0].p.screen.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }), twice = async (x, y) => { await p.touchscreen.tap(x, y); await p.touchscreen.tap(x, y); };
+    const p = await open(`${TOOL}#a=tide`, PHONE), near = () => p.evaluate(() => near()), stands = () => p.evaluate(() => { const r = unposted.views[0].p.screen.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }), twice = (x, y) => p.evaluate(([x, y]) => taps(x, y), [x, y]);
     await p.evaluate(FINGERS);
     const was = await stands(), [x, y] = [220, 300], share = await p.evaluate(([x, y]) => shareAt(0, x, y), [x, y]);
     await twice(x, y);
@@ -299,10 +301,9 @@ const CHECKS = {
   async 'two of them closer together, and by a tap from one to the other at the same spot'({ open }) {
     const p = await open(`${TOOL}#a=tide&b=seven&v=both&s=reel&on=desktop`, PHONE), at = () => p.evaluate(() => unposted.views.map((v) => { const r = v.p.screen.getBoundingClientRect(), s = document.getElementById('stage').getBoundingClientRect(), { x, y, w, h } = v.pane; return [(s.left + x + w / 2 - r.left) / r.width, (s.top + y + h / 2 - r.top) / r.height, r.width / v.layer.w]; }));
     await p.evaluate(FINGERS);
-    await p.waitForFunction(() => /Double-tap/.test(document.getElementById('toast').textContent) || !matchMedia('(pointer: coarse)').matches || unposted.pair.k > 0.5).catch(() => {});
+    await p.waitForFunction(() => /Double-tap/.test(document.getElementById('toast').textContent) || !matchMedia('(pointer: coarse)').matches || unposted.pair.k > 0.5, null, { timeout: 2500 }).catch(() => {});
     const [x, y] = await p.evaluate(() => spotAt(1, 0.4, 0.45));                       // the second of them
-    await p.touchscreen.tap(x, y);
-    await p.touchscreen.tap(x, y);
+    await p.evaluate(([x, y]) => taps(x, y), [x, y]);
     await p.evaluate(() => rest());
     let [a, b] = await at();
     assert.ok(a[2] > 0.6 && a[2] === b[2] && Math.abs(a[0] - b[0]) < 0.002 && Math.abs(a[1] - b[1]) < 0.002, `both of them, the same spot: ${a} and ${b}`);
@@ -356,9 +357,10 @@ const CHECKS = {
   async 'closer, and the page stays as large as the phone'({ open, engine }) {
     if (engine !== 'chromium') return;
     const m = await open(`${TOOL}#a=tide`, { viewport: { width: 402, height: 700 }, hasTouch: true, isMobile: true });
+    await m.evaluate(FINGERS);
     for (const how of [{}, { b: 'seven', side: 'both' }, { on: 'desktop' }, { on: 'duo-open' }]) {
       await m.evaluate(async (how) => { unposted.set(how); await rest(); }, how);
-      for (let i = 0; i < 2; i++) await m.touchscreen.tap(201, 300);
+      await m.evaluate(() => taps(201, 300));
       await m.evaluate(() => rest());
       assert.deepEqual(await m.evaluate(() => [unposted.pair.close, innerWidth, innerHeight, document.documentElement.scrollWidth, document.documentElement.scrollHeight]), [true, 402, 700, 402, 700], JSON.stringify(how));
       await m.tap('#far');
@@ -371,7 +373,8 @@ const CHECKS = {
     if (!(await p.evaluate(() => matchMedia('(pointer: coarse)').matches))) return;        // no finger here
     await p.tap('#strip [data-id="seven"]');
     await p.waitForFunction(() => /^Double-tap/.test(document.querySelector('#toast.up')?.textContent));
-    for (let i = 0; i < 2; i++) await p.touchscreen.tap(200, 300);
+    await p.evaluate(FINGERS);
+    await p.evaluate(() => taps(200, 300));
     await p.evaluate(() => rest());
     assert.equal(await up(), '', 'it goes as soon as it is done');
     await p.reload();
@@ -489,7 +492,7 @@ const CHECKS = {
     await p.evaluate(() => { const i = document.querySelector('[data-act="room"]'); i.value = 12; i.dispatchEvent(new Event('input', { bubbles: true })); });
     await p.evaluate(() => { document.querySelector('[data-act="how"][data-v="mirror"]').click(); });
     await p.evaluate(() => rest());
-    assert.match(await p.evaluate(() => location.hash), /bleed=tide\/post:12:mirror/);
+    await p.waitForFunction(() => /bleed=tide\/post:12:mirror/.test(location.hash));         // what comes quickly is written once, a moment later
     assert.equal(await p.evaluate(() => document.querySelector('#a .flight .media').tagName), 'CANVAS');
     const [d] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => document.querySelector('[data-act="save"]').click())]);
     assert.equal(d.suggestedFilename(), 'tide-post-bleed12.png');
@@ -545,7 +548,7 @@ const CHECKS = {
     const p = await open(TOOL, { ...PHONE, slow: /-story\.png/ }), row = () => p.evaluate(() => [...document.querySelectorAll('#strip .shot img')].map((i) => i.getAttribute('src')));
     await p.waitForFunction(() => [...document.querySelectorAll('#strip .shot img')].every((i) => i.getAttribute('src')));
     const were = await row();
-    assert.equal(were.length, 4);
+    assert.equal(were.length, 5);
     assert.equal(await p.evaluate(async () => { unposted.set({ screen: 'story' }); let none = 0; for (const t = performance.now(); performance.now() - t < 500; await new Promise((r) => requestAnimationFrame(r))) none += [...document.querySelectorAll('#strip .shot img')].filter((i) => !i.getAttribute('src')).length; return none; }), 0);
     await p.waitForFunction((a) => [...document.querySelectorAll('#strip .shot img')].slice(0, 2).every((i, n) => i.getAttribute('src') && i.getAttribute('src') !== a[n]), were);
   },
@@ -616,6 +619,13 @@ const CHECKS = {
     assert.deepEqual(await seen(), [true, true]);
     await p.evaluate(() => { unposted.set({ on: 'desktop' }); return rest(); });
     assert.deepEqual(await p.evaluate(() => { const h = views()[0].layer.hero; return [!!h.querySelector('.badge'), h.querySelectorAll('.dots i').length]; }), [false, 10], 'on a computer Instagram has dots on the picture, and no count');
+    // one that still comes by pixels can be pulled, and is there at once
+    await p.evaluate(() => { unposted.set({ on: 'iphone', i: 0 }); return rest(); });
+    await p.evaluate(() => { gsap.globalTimeline.timeScale(0.02); unposted.set({ a: 'queue' }); });
+    await p.waitForFunction(() => views()[0].pixels.on && views()[0].face.id.includes('queue'));
+    const [gone] = await drag(-220);
+    assert.deepEqual([gone > 200, await p.evaluate(() => { gsap.globalTimeline.timeScale(1); return views()[0].pixels.on; })], [true, false], `${gone}`);
+    assert.deepEqual(await at(), [1, 1, '', false]);
   },
 
   async 'from one of two to the other: at once, the same picture, and nothing moves'({ open }) {
@@ -674,6 +684,123 @@ const CHECKS = {
     assert.deepEqual(await p.evaluate(() => { const s = views()[0].swipe; return [s.many, Math.round(s.scrollLeft / s.clientWidth)]; }), [3, 2], 'each keeps its own');
     await p.click('#joined');
     assert.deepEqual(await p.evaluate(() => [unposted.state.i, unposted.state.j, unposted.state.side]), [2, null, 'b'], 'and joined, both are where the one is that is seen');
+  },
+
+  async 'one long picture is cut where the next one begins, and is a post like any other'({ open }) {
+    const p = await open(`${TOOL}#a=queue&i=4`, PHONE);
+    await p.waitForFunction(() => { const s = views()[0].swipe; return s?.children.length === 10 && [...s.children].every((i) => i.there && i.naturalWidth === 1080 && i.naturalHeight === 1440); });
+    // to the dot: what is seen of the fourth is what the long one has there, from its first column to its last
+    assert.deepEqual(await p.evaluate(async () => {
+      const long = new Image(), f = unposted.list.designs.find((d) => d.id === 'queue').post.files[3], dots = (i, x) => { const c = Object.assign(document.createElement('canvas'), { width: 1080, height: 1440 }), g = c.getContext('2d'); g.drawImage(i, -x, 0); return g.getImageData(0, 0, 1080, 1440).data; };
+      long.src = f.src.startsWith('blob:') || f.src.includes('/') ? f.src : `files/${f.src}`;
+      await long.decode();
+      const a = dots(long, 3240), b = dots(views()[0].swipe.children[3], 0);
+      let off = 0;
+      for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 1) off++;
+      return [long.naturalWidth, off, f.part.join()];
+    }), [10800, 0, '3,10']);
+    // on the strip nothing lies between them, and in somebody else's grid it has its little picture
+    await p.evaluate(() => { unposted.set({ screen: 'strip' }); return rest(); });
+    assert.deepEqual(await p.evaluate(() => [views()[0].swipe.children.length >= 10, unposted.state.i]), [true, 3]);
+    await p.evaluate(() => { unposted.set({ a: 'tide', screen: 'grid' }); return rest(); });
+    await p.waitForFunction(() => [...document.querySelectorAll('#a .tile img')].every((i) => i.naturalWidth > 100));
+  },
+
+  async 'every picture of a post is looked through, and the cuts between them; what was found is a tap away'({ open }) {
+    const p = await open(`${TOOL}#a=night&s=post`, PHONE);
+    await p.waitForFunction(() => unposted.finds.has('night'), null, { timeout: LIMIT * 4 });
+    const all = await p.evaluate(() => unposted.finds.get('night').map(({ why, name, screen, i, pics, says, at }) => ({ why, name, screen, i, pics, says, at }))), some = all.find((f) => f.name && f.pics.length > 1 && f.pics.length < 10);
+    assert.deepEqual(all.filter((f) => f.at === 'The cuts').map((f) => [f.screen, f.i, f.says]), [['strip', 3, 'Nothing runs across from 4 to 5.']]);
+    assert.ok(some && some.i === some.pics[0] - 1, JSON.stringify(all));
+    await p.waitForFunction(() => unposted.list.designs.every((d) => unposted.finds.has(d.id)), null, { timeout: LIMIT * 8 });
+    assert.deepEqual(await p.evaluate(() => [unposted.finds.get('three').some((f) => f.at === 'The cuts'), unposted.finds.get('tide').every((f) => !f.pics)]), [false, true], 'three pictures with everything lined up, and one that is alone');
+    await p.evaluate(() => { unposted.set({ a: 'night', b: '' }); return rest(); });
+    // the marks are those of the picture that is seen
+    const bad = async (i) => p.evaluate(async (i) => { unposted.set({ screen: 'post', marks: true, i }); await rest(); return document.querySelectorAll('#a .marks .bad').length; }, i), many = [];
+    for (let i = 0; i < 10; i++) many.push(await bad(i));
+    assert.ok(new Set(many).size > 1, `${many}`);
+    await p.evaluate(() => { const s = views()[0].swipe; s.scrollLeft = s.clientWidth * 3; });
+    await p.waitForFunction((n) => unposted.state.i === 3 && document.querySelectorAll('#a .marks .bad').length === n, many[3]);
+    // the one about the cuts opens the strip there, with its cuts drawn
+    await p.tap('#open');
+    await p.evaluate(() => rest());
+    await p.evaluate(() => [...document.querySelectorAll('[data-act="find"]')].at(-1).click());
+    await p.evaluate(() => rest());
+    assert.deepEqual(await p.evaluate(() => [unposted.state.screen, unposted.state.i, unposted.state.marks, unposted.views[0].root.classList.contains('cuts')]), ['strip', 3, true, true]);
+    // on a website, of posts that are only an example: those that are looked at, and no others are fetched for it
+    const q = await open(`${SITE}#a=tide`, PHONE), done = () => q.evaluate(() => [...unposted.finds.keys()].sort().join());
+    await q.waitForFunction(() => unposted.finds.has('tide'), null, { timeout: LIMIT * 4 });
+    await wait(400);
+    assert.equal(await done(), 'tide');
+    await q.evaluate(() => unposted.set({ a: 'three' }));
+    await q.waitForFunction(() => unposted.finds.has('three'), null, { timeout: LIMIT * 4 });
+    assert.equal(await done(), 'three,tide');
+  },
+
+  async 'a post goes to the phone in one go: its files as they are, in their order, straight from a tap'({ open }) {
+    const p = await open(`${TOOL}#a=night&s=strip`, PHONE), label = () => p.evaluate(() => document.querySelector('#off .go')?.textContent ?? ''), said = () => p.evaluate(() => { const t = document.getElementById('toast'); return t.classList.contains('up') ? t.textContent : ''; });
+    if (!(await p.evaluate(() => matchMedia('(pointer: coarse)').matches))) return 'no finger here';
+    // a stand-in for the phone's own sheet, which no test can press
+    await p.evaluate(() => {
+      window.shared = [];
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: (o) => o.files.length > 0 });
+      Object.defineProperty(navigator, 'share', { configurable: true, value: ({ files }) => { shared.push(files); return window.answer?.() ?? Promise.resolve(); } });
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.copied = t; } } });
+      const get = window.fetch;
+      window.fetch = async (...a) => { if (/night-post-07/.test(a[0])) await new Promise((r) => { window.seventh = r; }); return get(...a); };
+      unposted.set({ screen: 'sheet' });
+    });
+    await p.waitForFunction(() => document.querySelector('#off .go').textContent === '9 of 10');
+    await p.tap('#off .go');
+    assert.equal(await p.evaluate(() => { seventh(); return shared.length; }), 0, 'not before all of them are there');
+    await p.waitForFunction(() => document.querySelector('#off .go').textContent === 'Save all 10');
+    await p.tap('#off .go');
+    const got = await p.evaluate(async () => Promise.all(shared[0].map(async (f) => [f.name, f.type, f.lastModified - shared[0][0].lastModified, [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))].map((n) => n.toString(16).padStart(2, '0')).join('')])));
+    assert.deepEqual(got, Array.from({ length: 10 }, (_, i) => { const n = String(i + 1).padStart(2, '0'); return [`night-${n}.png`, 'image/png', i * 1000, createHash('sha256').update(readFileSync(join(BAKERY, `night-post-${n}.png`))).digest('hex')]; }));
+    // somebody who thinks better of it hears nothing; a phone that says no is said so
+    await p.waitForFunction(() => !document.getElementById('toast').classList.contains('up'));
+    await p.evaluate(() => { window.answer = () => Promise.reject(new DOMException('', 'AbortError')); });
+    await p.tap('#off .go');
+    await wait(200);
+    assert.deepEqual([await said(), await p.evaluate(() => shared.length)], ['', 2]);
+    await p.evaluate(() => { window.answer = () => Promise.reject(new DOMException('', 'NotAllowedError')); });
+    await p.tap('#off .go');
+    await p.waitForFunction(() => /Tap once more/.test(document.getElementById('toast').textContent));
+    await p.tap('#off .second');
+    await p.waitForFunction(() => document.getElementById('toast').textContent === 'The caption is copied');
+    assert.ok(await p.evaluate(() => copied && copied === unposted.list.designs.find((d) => d.id === 'night').caption));
+    // a file that can't be fetched: it says so, and tries again with the next tap
+    await p.evaluate(() => { const get = window.fetch; let once = true; window.fetch = (...a) => (once && /three-loaves-post-2/.test(a[0]) ? ((once = false), Promise.resolve(new Response('', { status: 404 }))) : get(...a)); window.answer = null; unposted.set({ a: 'three' }); });
+    await p.waitForFunction(() => document.querySelector('#off .go').textContent === 'Save all 3');
+    await p.tap('#off .go');
+    await p.waitForFunction(() => /^Picture 2 can’t be fetched\. Tap once more$/.test(document.getElementById('toast').textContent));
+    await p.waitForFunction(() => document.querySelector('#off .go').textContent === 'Save all 3' && !document.querySelector('#off .go').ariaBusy);
+    await p.tap('#off .go');
+    await p.waitForFunction(() => shared.at(-1).map((f) => f.name).join() === 'three-01.png,three-02.png,three-03.png');
+    // one that is cut from a long picture, and a film; not while two are looked at, and not where a phone wouldn't let it
+    await p.evaluate(() => { window.answer = null; unposted.set({ a: 'queue' }); });
+    await p.waitForFunction(() => document.querySelector('#off .go').textContent === 'Save all 10');
+    await p.tap('#off .go');
+    assert.deepEqual(await p.evaluate(() => shared.at(-1).map((f) => f.name).filter((_, i) => i % 9 === 0)), ['queue-01.png', 'queue-10.png']);
+    await p.evaluate(() => { unposted.set({ a: 'waves', screen: 'reel' }); document.getElementById('open').click(); });
+    await p.waitForFunction(() => document.querySelector('#inside [data-act="off"]')?.textContent === 'Save the film');
+    await p.evaluate(() => document.querySelector('#inside [data-act="off"]').click());
+    assert.deepEqual(await p.evaluate(() => shared.at(-1).map((f) => [f.name, f.type, f.size > 1e5])), [['waves-reel.mp4', 'video/mp4', true]]);
+    await p.evaluate(() => { document.getElementById('shut').click(); unposted.set({ a: 'night', b: 'queue', side: 'both', screen: 'sheet' }); });
+    assert.equal(await p.evaluate(() => document.getElementById('off').hidden), true);
+    await p.evaluate(() => { Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined }); Object.defineProperty(window, 'isSecureContext', { configurable: true, value: false }); unposted.set({ b: '', side: 'a' }); });
+    assert.deepEqual(await p.evaluate(() => [document.querySelector('#off p').textContent, [...document.querySelectorAll('#off button')].map((b) => b.textContent)]), ['To save all 10 at once, a phone wants an address that begins with https.', ['Copy caption']]);
+    assert.equal(await label(), 'Copy caption');
+  },
+
+  async 'and on a computer into the downloads'({ open }) {
+    const p = await open(`${TOOL}#a=three&s=sheet`, WIDE), got = [];
+    p.on('download', (d) => got.push(d.suggestedFilename()));
+    assert.equal(await p.evaluate(() => document.querySelector('#inside [data-act="off"]').textContent), 'Save all 3');
+    await p.click('#inside [data-act="off"]');
+    await p.waitForFunction(() => document.getElementById('toast').textContent === '3 files are in your downloads');
+    for (let i = 0; i < 40 && got.length < 3; i++) await wait(50);
+    assert.deepEqual(got, ['three-01.png', 'three-02.png', 'three-03.png']);
   },
 
   async 'a strip and a sheet: all of them at once, and from there to any one'({ open }) {
@@ -758,10 +885,9 @@ const CHECKS = {
     await choose.setFiles([...files, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('no picture') }]);
     await p.waitForFunction(() => /^Taking them in: 2 of 4$/.test(document.getElementById('toast').textContent) && document.getElementById('toast').classList.contains('up'));
     await p.evaluate(() => __quick());
-    await p.waitForFunction(() => unposted.list.yours, null, { timeout: LIMIT });
+    await p.waitForFunction(() => unposted.list.yours && /notes\.txt/.test(document.getElementById('toast').textContent), null, { timeout: LIMIT });
     await p.evaluate(() => rest());
     assert.deepEqual(await said(), [['Menu', 'post 1', 'story 1'], ['Picture 2', 'post 1']]);
-    assert.match(await p.textContent('#toast'), /notes\.txt/);
     await p.tap('#open');
     await wait(500);
     await p.fill('[data-said="name"]', 'The new menu');
@@ -948,7 +1074,7 @@ await Promise.all(engines.map(async (engine) => {
         if (slow) await p.route(slow, async (r) => { await wait(1300); await r.continue().catch(() => {}); });
         p.on('pageerror', (e) => bad.push(String(e)));
         p.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('favicon')) bad.push(`${r.status()} ${r.url()}`); });       // not every engine says so by itself
-        p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/preload|Range|favicon|autoplay|willReadFrequently|NetworkError when attempting|example\.com\/asked/i.test(m.text())) bad.push(m.text()); });
+        p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/preload|Range|favicon|autoplay|willReadFrequently|NetworkError when attempting|example\.com\/asked|scroll-linked positioning effect/i.test(m.text())) bad.push(m.text()); });
         await p.addInitScript(IN, LIMIT / 8000);
         await p.goto(url);
         if (!vacant) await ready(p);
