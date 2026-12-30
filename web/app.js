@@ -369,14 +369,15 @@ function set(patch, again = true, how = {}) {
   const now = S[side()], at = (id) => L.designs.findIndex((d) => d.id === id);
   draw({ way: patch.screen ? [0, 1] : [at(now) >= at(was) ? 1 : -1, 0], ...how });
   if (again && seen()) panel();
-  if (patch.on || patch.side === 'both') closely();
+  if (['a', 'b', 'side', 'screen', 'on'].some((k) => k in patch)) closely();
 }
-/** Said once, when what stands there is too small to be read, and not to somebody who has found out. */
-let told = !!localStorage.getItem('unposted:closer');
+/** Said once, after somebody has changed what stands there and its words are too small to be read; and not to who has found out. */
+let knows = !!localStorage.getItem('unposted:closer'), told = knows;
 function closely() {
-  if (told || pair.k > 0.5 || !matchMedia('(pointer: coarse)').matches || $('panel').classList.contains('up')) return;
+  if (told || pair.k > 0.66 || !matchMedia('(pointer: coarse)').matches || $('panel').classList.contains('up')) return;
   told = true;
-  setTimeout(() => { if (!pair.close) say('Double-tap to look closer'); }, 800);
+  const now = () => { if ($('toast').classList.contains('up')) setTimeout(now, 600); else if (!pair.close) say('Double-tap to look closer'); };
+  setTimeout(now, 800);
 }
 function choose(id, how) {
   if (!S.b) return set({ a: id }, true, how);
@@ -568,7 +569,7 @@ pair.seen = () => {
   const { close, views } = pair, p = views.filter((v) => !v.root.hidden && v.pane).map((v) => v.pane).sort((a, b) => a.y - b.y || a.x - b.x).at(-1);
   stage.classList.toggle('near', close);
   $('far').hidden = !close || full;
-  if (close && !told) { told = true; localStorage.setItem('unposted:closer', 1); }
+  if (close && !knows) { told = knows = true; localStorage.setItem('unposted:closer', 1); }
   if (p) $('far').style.translate = `${p.x + p.w - 52}px ${p.y + p.h - 52}px`;
 };
 

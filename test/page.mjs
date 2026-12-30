@@ -327,6 +327,22 @@ const CHECKS = {
     assert.equal((await does('Scroll', { xDistance: -170, speed: 900, preventFling: true })).a, 'seven', 'pushed aside, the next one');
   },
 
+  async 'closer is told about once, after the first change, and never again to who has found out'({ open }) {
+    const p = await open(`${TOOL}#a=tide`, PHONE), up = () => p.evaluate(() => { const t = document.getElementById('toast'); return t.classList.contains('up') ? t.textContent : ''; });
+    if (!(await p.evaluate(() => matchMedia('(pointer: coarse)').matches))) return;        // no finger here
+    await p.tap('#strip [data-id="seven"]');
+    await p.waitForFunction(() => /^Double-tap/.test(document.querySelector('#toast.up')?.textContent));
+    await p.reload();
+    await ready(p);
+    for (let i = 0; i < 2; i++) await p.touchscreen.tap(200, 300);
+    await p.evaluate(() => rest());
+    await p.reload();
+    await ready(p);
+    await p.tap('#strip [data-id="tide"]');
+    await p.waitForTimeout(1800);
+    assert.equal(await up(), '');
+  },
+
   async 'closer with a trackpad, a key, without movement, and in a picture that is saved it is whole'({ open }) {
     const p = await open(`${TOOL}#a=tide`, { ...WIDE, acceptDownloads: true }), size = async () => { const [d] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => document.querySelector('[data-act="snap"]').click())]); await p.waitForFunction(() => !document.querySelector('[aria-busy]')); return png(await d.path()).slice(0, 2); };
     await p.evaluate(FINGERS);

@@ -28,8 +28,6 @@ a.brand::after { content: ""; position: absolute; inset: -9px; }                
 #star[aria-pressed="true"] svg { color: var(--gold); filter: drop-shadow(0 2px 0 var(--night)) drop-shadow(0 -2px 0 var(--night)) drop-shadow(2px 0 0 var(--night)) drop-shadow(-2px 0 0 var(--night)); }
 
 #stage { position: relative; flex: 1; min-height: 0; touch-action: pan-y; -webkit-touch-callout: none; }
-#stage .scroll { touch-action: pan-y; }                                                /* what scrolls begins anew with everything allowed; so it is said again there: a browser's own zoom has no business here */
-#stage .swipe { touch-action: pan-x pan-y; }
 #stage.near, #stage.near * { touch-action: none; }                                      /* looked at closely, every finger moves it about */
 #far { position: absolute; z-index: 5; left: 0; top: 0; animation: comes .24s .06s backwards; }
 @keyframes comes { from { opacity: 0; scale: .6; } }

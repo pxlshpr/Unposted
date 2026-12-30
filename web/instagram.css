@@ -9,7 +9,8 @@
 .ig b, .ig strong { font-weight: 600; }
 .ig em, .ig i { font-style: normal; }
 .ig .i { display: block; flex: none; }
-.ig .scroll { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* What a finger may do on something that scrolls is said there: around it isn't enough, for a browser begins anew with everything allowed. */
+.ig .scroll { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; }
 .ig .scroll::-webkit-scrollbar { display: none; }
 
 /* In a view a layer's ground is a thing of its own, so that one can come up over another. */
@@ -34,7 +35,7 @@
 /* While the screen changes its size a feed is as long as it takes: nothing on its way there is cut off at the foot of it. */
 .layer.on-its-way .scroll { bottom: -2400px; padding-bottom: 2400px; }
 .pic .badge { position: absolute; top: 14px; right: 14px; padding: 5px 10px; border-radius: 14px; background: rgba(12, 16, 20, .66); color: #fff; font: 500 12px/16px inherit; font-size: 12px; }
-.flight .swipe { width: 100%; height: 100%; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.flight .swipe { width: 100%; height: 100%; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
 .flight .swipe::-webkit-scrollbar { display: none; }
 .flight .swipe > * { flex: 0 0 100%; scroll-snap-align: center; }
 .ig .dots { display: flex; gap: 4px; justify-content: center; height: 6px; margin: 12px 0 -14px; }
