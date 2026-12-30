@@ -1,5 +1,7 @@
 # Unposted
 
+<img src="demo/strip.svg" width="440" height="104" alt="The same post on five devices, from a phone to a desktop. A little ship goes along under them and shoots the next one into each.">
+
 [![tests](https://github.com/pxlshpr/Unposted/actions/workflows/test.yml/badge.svg)](https://github.com/pxlshpr/Unposted/actions/workflows/test.yml) [![MIT license](https://img.shields.io/badge/license-MIT-2f7fae)](LICENSE)
 
 See a post before you post it: your picture or film in Instagram's own screens, on any device, one design against another.
