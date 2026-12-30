@@ -30,6 +30,10 @@ test('which pictures, and what they are called', async () => {
   assert.deepEqual(await names({ picture: 'shots/' }), ['tide-home', 'tide-story', 'seven-home', 'seven-story', 'three-home', 'waves-reel'].map((n) => `shots/${n}-iphone.png`));
   assert.deepEqual(await names({ picture: 'shots/', view: 'on=duo' }), ['tide-home', 'tide-story', 'seven-home', 'seven-story', 'three-home', 'waves-reel'].map((n) => `shots/${n}-duo.png`));
   assert.deepEqual(await names({ picture: 'shots/', view: 'a=tide&b=seven&v=both&on=android' }), ['shots/tide-seven-home-android.png']);
+  const views = async (view, l = list) => (await wanted({ picture: 'x.png', view }, l)).map((w) => w.view);
+  assert.deepEqual([await views(), await views('on=duo'), await views('s=reel'), await views('b=tide&v=both')], [['a=tide'], ['on=duo&a=tide'], ['s=reel&a=waves'], ['b=tide&v=both&a=seven']], 'no design named: the first that is made for it');
+  assert.deepEqual(await views('', { designs: [{ id: 'one', story: { files: [{ src: 'one.png' }] } }] }), ['a=one&s=story']);
+  assert.deepEqual(await names({ picture: 'shots/', view: 's=reel&on=duo' }), ['shots/waves-reel-duo.png']);
   assert.deepEqual(await Promise.all([{}, { ground: 'none' }, { ground: '#f4f1ea' }].map(async (g) => (await wanted({ picture: 'x.png', ...g }, list))[0].ground)), ['white', '', '#f4f1ea']);
   await assert.rejects(wanted({ picture: 'x.webp' }, list), /\.png or a \.jpg/);
   await assert.rejects(wanted({ picture: 'x.png', at: 'soon' }, list), /seconds/);
@@ -55,9 +59,12 @@ test('the pictures themselves, and one that lies among the posts is no post', as
   assert.match(words, /Seven sharp   #a=seven\n  Opened from a link   \(--view "a=seven&s=post&on=iphone&marks=1"\)\n    White on something bright, so it can’t be seen: the heart/);
   assert.match(words, /cuts into something on the right/);
   assert.match(words, /Waves   #a=waves\n  A film/);
-  const out = await says(() => main([posts, '--picture', join(top, 'new/folder/tide.png'), '--view', 'a=tide&s=grid']));
-  assert.deepEqual(out, [join(top, 'new/folder/tide.png')]);
-  assert.equal(readFileSync(out[0]).toString('latin1', 1, 4), 'PNG');
+  for (const view of [['--view', 'a=tide&s=grid'], []]) {
+    const out = await says(() => main([posts, '--picture', join(top, 'new/folder/tide.png'), ...view]));
+    assert.deepEqual(out, [join(top, 'new/folder/tide.png')]);
+    assert.equal(readFileSync(out[0]).toString('latin1', 1, 4), 'PNG');
+    rmSync(out[0]);
+  }
 });
 
 test('the page as plain files: all of it, nothing of the folder’s own names, and only one at a time', async () => {
