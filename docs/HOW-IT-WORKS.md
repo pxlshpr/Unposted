@@ -63,6 +63,14 @@ It is one number from 0 to 1. So it can stop anywhere, turn back, or follow a th
 
 `web/stage.js` has two views, and the second is hidden most of the time. When two are asked for, it begins as the first one is at that moment, under it, and goes to its own place. When one is asked for again, it goes back under the one that stays.
 
+## Closer
+
+Nothing about a device changes when somebody looks at it closely. `web/near.js` works out a lens (how large, and how far to the side), and `web/view.js` draws the body's numbers through it. So one device can turn into the next while you are close to it, and a letter is drawn at the size it is seen, not enlarged. What is seen stays inside a window, the view's share of the stage.
+
+Two views have one lens between them, measured from the middle of each one's window. That is why they always show the same spot.
+
+`web/hand.js` is what a hand does. A tap has to wait a quarter of a second, in case it is the first of two. So that nobody waits for it, the other design begins to come in at once, and goes back when a second tap follows.
+
 ## How it knows what gets covered
 
 `covered()` in `web/view.js` lays the screen out where nobody sees it, and asks the browser where everything with a `data-over` lies on the picture. So the places are always those of the drawing: when a number in `instagram.css` changes, nothing else has to.

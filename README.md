@@ -25,6 +25,7 @@ A post looks right in the program it was made in. Then somebody opens it on a sm
 - **On any device.** Three sizes of iPhone, an Android phone, the iPhone Duo closed, open and upright, an iPad, a browser on a computer. Each at its own size, with its camera and its bars.
 - **In every place.** The feed, a post opened from a link, a story, a reel, the grid on the profile. Each cuts it, or covers it, in a way of its own.
 - **This one, or that one?** Two designs beside each other, or one after the other in the same place.
+- **Closer.** Double-tap a spot, and it comes close enough to read; then one finger moves it about. Two designs come closer together, so you always compare the same corner.
 - **What gets covered.** It looks at the picture itself and says which of Instagram's buttons and words land on something, and which of them can't be seen.
 - **Room at the edge.** The picture's own edge grows outward and its words move in. Save it like that.
 - **A link for every view.** The page's address holds the design, the device and the screen. Or save the view as a picture, the device with the post in it.

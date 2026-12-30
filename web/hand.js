@@ -18,6 +18,7 @@ export function hand(stage, pair, does) {
   const fingers = new Map(), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), pinch = () => { const [a, b] = fingers.values(); return { at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], span: Math.max(20, far(a, b)) }; };
   let box = null, h = null, tapped = null, runs = null;                                // where the stage is; what the hand is doing; the last tap; what was let go and still runs
   const on = (e) => [e.clientX - box.left, e.clientY - box.top], ours = (e) => !!e.target.closest('button'), most = () => limits(pair.k).most;
+  const again = (t) => !!tapped && t - tapped.t < SOON * 1000;
   const begin = (what, p) => Object.assign(h, { does: what, p, from: pair.hold(h.v), path: [] }), goes = (near) => pair.look(inside(h.v, near, true), { plain: true });
 
   /** Nothing holds it any more, and it was moving at so many points a second: it goes to where it can stay. */
@@ -52,7 +53,7 @@ export function hand(stage, pair, does) {
       h = { v: h?.v ?? pair.under(p) };
       return Object.assign(begin('pinch'), pinch());
     }
-    const twice = !!tapped && t - tapped.t < SOON * 1000 && far(p, tapped.p) < BESIDE;
+    const twice = again(t) && far(p, tapped.p) < BESIDE;
     tapped = null;
     h = { p, t, twice, ran, v: pair.under(p), own: !!e.target.closest('.swipe') };
     if (twice) does.twice();
@@ -107,7 +108,7 @@ export function hand(stage, pair, does) {
   stage.addEventListener('pointercancel', up);
 
   // What the fingers do here is no scrolling and no pinching of the page; and a tap that is looked after here is no click for a film or a link in it.
-  for (const n of ['touchstart', 'touchmove']) stage.addEventListener(n, (e) => { if (e.cancelable && !ours(e) && (pair.close || h?.twice || e.touches.length > 1)) e.preventDefault(); }, { passive: false });
+  for (const n of ['touchstart', 'touchmove']) stage.addEventListener(n, (e) => { if (e.cancelable && !ours(e) && (pair.close || h?.twice || again(e.timeStamp) || e.touches.length > 1)) e.preventDefault(); }, { passive: false });
   stage.addEventListener('click', (e) => { if (!ours(e)) e.stopPropagation(); }, true);
 
   // On a computer: a wheel with Ctrl, which is also what most browsers make of a pinch on a trackpad; and Safari, which has events of its own for that.

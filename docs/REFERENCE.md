@@ -143,9 +143,12 @@ The page's address always holds what is seen. Send it, and it opens like that. A
 | 1 to 5 | feed, opened, story, grid, reel |
 | F, I, D, M | the device, Instagram's screen, dark, marks |
 | S | pick this one |
-| Esc | back from the whole screen |
+| Z | closer, and all of it again |
+| Esc | one step back: from closer, from the whole screen |
 
 On a phone, swipe the picture for the next design and tap it to go from A to B. The corner button fills the phone's own screen with Instagram's.
+
+**Closer.** Double-tap a spot on the picture and it comes close enough to read; double-tap again, or tap the X, and all of it is back. In between one finger moves it about. For a size of your own, tap twice and leave the finger there: push it up to come closer, pull it down to go away, as on Apple's maps. Two fingers pinch, and so does a trackpad. Two designs beside each other come closer together and always show the same spot, and so do two that you go between with a tap, or the next one from the row.
 
 **Room at the edge** ("Bleed" in the settings) makes the picture's own edge grow outward, so that what is in it sits further in and away from the buttons. "Save this picture" writes the result in the post's own size.
 

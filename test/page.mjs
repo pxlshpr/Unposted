@@ -305,6 +305,28 @@ const CHECKS = {
     assert.deepEqual([(await p.evaluate(() => near())).close, (await state(p)).side, await p.evaluate(() => unposted.views[0].face.id.includes('seven'))], [false, 'b', true]);
   },
 
+  // The other checks make their fingers up, and a browser does nothing of its own about those. Chrome can be given real ones.
+  async 'closer with real fingers: the browser’s own scrolling and zooming leave it to us, and a feed still scrolls'({ open, engine }) {
+    const p = await open(`${TOOL}#a=tide`, PHONE), [x, y] = [200, 320], now = async () => { await p.evaluate(() => rest()); return p.evaluate(() => ({ ...near(), page: visualViewport.scale, feed: document.querySelector('#a .scroll').scrollTop, a: unposted.state.a })); };
+    await p.evaluate(FINGERS);
+    for (const id of ['tide', 'three']) {
+      await p.evaluate((a) => { unposted.set({ a }); return rest(); }, id);
+      const loose = await p.evaluate(() => [...document.querySelectorAll('#a .slot *')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflow) && !/^pan-[xy]( pan-[xy])?$/.test(getComputedStyle(e).touchAction)).map((e) => `${e.className}: ${getComputedStyle(e).touchAction}`));
+      assert.deepEqual(loose, [], 'whatever scrolls here says what a finger may do on it');
+    }
+    if (engine !== 'chromium') return;
+    await p.evaluate(() => { unposted.set({ a: 'tide' }); return rest(); });
+    const chrome = await p.context().newCDPSession(p), does = (what, more) => chrome.send(`Input.synthesize${what}Gesture`, { x, y, gestureSourceType: 'touch', ...more }).then(now);
+    const was = await now(), fed = await does('Scroll', { yDistance: -120, speed: 900, preventFling: true });
+    assert.ok(fed.feed > was.feed + 60 && !fed.close, `the feed scrolls: ${was.feed} and ${fed.feed}`);
+    const two = await does('Tap', { tapCount: 2, duration: 40 }), to = await does('Scroll', { xDistance: 50, yDistance: 60, speed: 900, preventFling: true });
+    assert.deepEqual([two.z, two.page, to.z, to.page, to.feed], [2.4, 1, 2.4, 1, fed.feed]);
+    assert.ok(to.x > two.x + 25 && to.y > two.y + 35, `it goes with the finger: ${JSON.stringify([two, to])}`);
+    const back = await does('Tap', { tapCount: 2, duration: 40 }), wide = await does('Pinch', { scaleFactor: 2, relativeSpeed: 800 }), shut = await does('Pinch', { scaleFactor: 0.3, relativeSpeed: 800 });
+    assert.deepEqual([back.close, wide.close, shut.close, back.page, wide.page, shut.page], [false, true, false, 1, 1, 1]);
+    assert.equal((await does('Scroll', { xDistance: -170, speed: 900, preventFling: true })).a, 'seven', 'pushed aside, the next one');
+  },
+
   async 'closer with a trackpad, a key, without movement, and in a picture that is saved it is whole'({ open }) {
     const p = await open(`${TOOL}#a=tide`, { ...WIDE, acceptDownloads: true }), size = async () => { const [d] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => document.querySelector('[data-act="snap"]').click())]); await p.waitForFunction(() => !document.querySelector('[aria-busy]')); return png(await d.path()).slice(0, 2); };
     await p.evaluate(FINGERS);

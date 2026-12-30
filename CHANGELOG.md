@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- **Closer.** Double-tap a spot and it comes close enough to read. One finger moves it about, and a second double tap brings all of it back. Tap twice and leave the finger there, and you choose the size yourself. Two designs come closer together and show the same spot.
+- Z does the same on a keyboard, and Esc goes one step back.
+- `--picture` with a `--view` that names no design takes the first one that is made for that screen. It used to end in an error.
+
 ## 0.1.0
 
 The first version.
