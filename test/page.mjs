@@ -452,14 +452,14 @@ const CHECKS = {
     await at();
     assert.match(await p.textContent('#much'), /^[78] %$/);
     assert.equal(await p.textContent('#clear'), 'Nothing is covered any more.');
-    // what leads to something further down on the page does, once and again, and so does a link from elsewhere
-    const top = (q) => q.evaluate(async () => { await new Promise((r) => setTimeout(r, 400)); return [location.pathname, location.hash, Math.round(document.getElementById('film').getBoundingClientRect().top)]; });
+    // what leads to something further down on the page does, once and again, and so does a link from elsewhere: to the film, or where there is none to the next part
+    const link = '.top a[href*="#"]', hash = await p.evaluate((l) => document.querySelector(l).hash, link), top = (q) => q.evaluate(async (id) => { await new Promise((r) => setTimeout(r, 400)); return [location.pathname, location.hash, Math.round(document.querySelector(id).getBoundingClientRect().top)]; }, hash);
     for (let i = 0; i < 2; i++) {
       await to('top');
-      await p.tap('a[href$="#film"]');
-      assert.deepEqual(await top(p), ['/unposted/about', '#film', 0]);
+      await p.tap(link);
+      assert.deepEqual(await top(p), ['/unposted/about', hash, 0]);
     }
-    assert.deepEqual(await top(await open(`${ABOUT}/#film`, PHONE)), ['/unposted/about/', '#film', 0]);
+    assert.deepEqual(await top(await open(`${ABOUT}/${hash}`, PHONE)), ['/unposted/about/', hash, 0]);
   },
 
   async 'the page about it without movement, without GSAP, and without any script at all'({ open, bare }) {
