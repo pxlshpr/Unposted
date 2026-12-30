@@ -100,9 +100,9 @@ export function hand(stage, pair, does) {
       const [a, b] = [g.path[0], g.path.at(-1)], s = (b?.t - a?.t) / 1000;
       rest(g.v, ok && s > 0.01 && t - b.t < 50 ? [0, 1].map((i) => (b.p[i] - a.p[i]) / s) : undefined);
     } else if (g.does) rest(g.v);
-    else if (!ok || g.ran || t - g.t > 600) return;                                     // a scroll; it only stopped what was running; or it rested there
+    else if (!ok || t - g.t > 600) return;                                              // a scroll; or it rested there
     else if (g.twice) closer(g.p, g.v);
-    else { tapped = { p: g.p, t }; does.tap(e.target, g.v); }
+    else { tapped = { p: g.p, t }; if (!g.ran) does.tap(e.target, g.v); }                // one that stopped what was still running is no tap of its own, but it may be the first of two
   };
   stage.addEventListener('pointerup', up);
   stage.addEventListener('pointercancel', up);

@@ -274,6 +274,13 @@ const CHECKS = {
     await twice(x, y);
     await p.evaluate(() => rest());
     assert.equal((await near()).close, false);
+    // and while it still runs on after a push: the first tap stops it, and counts
+    await twice(x, y);
+    await p.evaluate(() => rest());
+    await p.evaluate(() => pull([260, 380], [160, 280], 90));
+    await twice(x, y);
+    await p.evaluate(() => rest());
+    assert.deepEqual([(await near()).close, (await state(p)).a], [false, 'seven']);
   },
 
   async 'two of them closer together, and by a tap from one to the other at the same spot'({ open }) {
