@@ -11,6 +11,7 @@ import { format, parse } from './state.js';
 import { ahead, covered, still, View } from './view.js';
 
 const $ = (id) => document.getElementById(id), root = document.documentElement;
+const P = await (root.dataset.posts === 'own' ? import('./own.js') : import('./folder.js')), { src } = P;      // where the posts come from
 for (const [id, name] of [['compare', 'compare'], ['open', 'settings'], ['shut', 'close'], ['full', 'full'], ['star', 'star'], ['back', 'close']]) $(id).innerHTML = icon(name);
 $('brand').innerHTML = `${crew('#38BDF8')}<b>Unposted</b>`;
 
@@ -22,11 +23,10 @@ let one = new View($('a')), two = new View($('b')), apart = false, before = null
 /* ---- What is there ---- */
 const find = (id) => L.designs.find((d) => d.id === id);
 const kindOf = (screen = S.screen) => SCREENS.find((s) => s.id === screen).shows;
-const src = (f) => `files/${f.src.split('/').map(encodeURIComponent).join('/')}${f.src.endsWith('/') ? '' : `?${f.v ?? ''}`}`;
 const key = (d, kind = kindOf()) => `${d.id}/${kind}`;
 const side = () => (S.side === 'both' ? 'a' : S.side);
 const now = () => find(S[side()]);
-const has = (kind) => L.designs.some((d) => d[kind]);
+const has = (kind) => L.designs.some((d) => d[kind]), can = (kind) => (kind === 'reel' ? has('reel') || has('story') : L.designs.length > 0);
 const dark = () => S.dark ?? (dusk || matchMedia('(prefers-color-scheme: dark)').matches);
 
 function where() {
@@ -38,9 +38,9 @@ function where() {
 }
 
 async function load() {
-  const r = await fetch('list', { cache: 'no-store' }), l = await r.json();
+  const l = await P.list();
   if (l.error) return say(l.error);
-  if (l.account.picture && !/^(https?:|data:)/.test(l.account.picture)) l.account.picture = src({ src: l.account.picture });
+  if (l.account.picture) l.account.picture = src({ src: l.account.picture });
   L = l;
   const begins = first;
   if (first) {
@@ -64,14 +64,24 @@ async function load() {
 /* ---- The picture as it is to be shown, with its bleed ---- */
 const picture = async (f) => { const i = new Image(); i.src = src(f); await i.decode(); return i; };
 
+/** What a design has for a kind of screen. When it has nothing of its own there, what Instagram makes of the rest: a post in a story stands in the middle, on its own colour. */
+function itemOf(d, kind = kindOf()) {
+  if (!d) return null;
+  if (d[kind]) return { ...d[kind], makes: null };
+  const other = kind === 'post' ? d.story ?? d.reel : kind === 'story' ? d.reel ?? d.post : d.story ?? d.post;
+  if (!other || kind === 'post') return other && { ...other, makes: null };
+  return { ...other, files: other.files.slice(0, 1), makes: other.w / other.h > 0.65 && !other.files[0].film ? { how: 'colour', to: '9:16' } : null };
+}
+/** The bleed it is shown with: what was set, on top of what the screen makes of it. */
+const bleedOf = (d, kind = kindOf(), it = itemOf(d, kind)) => { const b = S.bleed[key(d, kind)]; return { room: 0, how: 'edge', x: 50, y: 50, to: '', ...it?.makes, ...b, ...(it?.makes && !b?.to ? { to: it.makes.to } : {}) }; };
+
 /** A design's picture for a kind of screen: { w, h, files, bleed }. */
 function shown(d, kind = kindOf()) {
-  const item = d?.[kind] ?? (kind === 'post' ? d?.story : null) ?? null;
-  if (!item) return null;
-  const files = item.files.map((f) => ({ ...f, src: src(f) })), b = S.bleed[key(d, kind)], film = files.some((f) => f.film);
-  if (film || !b || (!b.room && !b.to)) return { ...item, files, bleed: null };
-  const shape = SHAPES.find((s) => s.id === b.to && s.w);
-  return { w: shape?.w ?? item.w, h: shape?.h ?? item.h, files, bleed: b };
+  const it = itemOf(d, kind);
+  if (!it) return null;
+  const files = it.files.map((f) => ({ ...f, src: src(f) })), film = files.some((f) => f.film), b = film ? null : bleedOf(d, kind, it), shape = b && SHAPES.find((s) => s.id === b.to && s.w);
+  if (b && (b.room || shape)) return { w: shape?.w ?? it.w, h: shape?.h ?? it.h, files, bleed: b };
+  return { w: it.w, h: kind === 'post' ? it.w / Math.min(1.91, Math.max(film ? 0.8 : 0.75, it.w / it.h)) : it.h, files, bleed: null };   // the feed cuts what is taller or wider than it takes
 }
 
 /** The same for a view: what goes into the picture's place. In the grid only the first of several is seen. */
@@ -180,18 +190,18 @@ function soon() {
   later = setTimeout(() => {
     const i = L.designs.findIndex((d) => d.id === S[side()]), n = L.designs.length, near = [L.designs[i], L.designs[(i + 1) % n], L.designs[(i - 1 + n) % n], find(S.a), find(S.b)];
     for (const d of new Set(near)) if (d) ahead(faceOf(d));
-    for (const kind of ['post', 'story', 'reel']) if (near[0]?.[kind]) { const it = shown(near[0], kind); ahead({ ...faceOf(near[0], it), files: it.files }); }
+    for (const kind of ['post', 'story', 'reel']) if (itemOf(near[0], kind)) { const it = shown(near[0], kind); ahead({ ...faceOf(near[0], it), files: it.files }); }
   }, 300);
 }
 
 /* ---- The bars around it ---- */
 function bars() {
-  const d = now(), two = !!S.b;
+  const d = now(), two = !!S.b, it = itemOf(d);
   if ($('name').textContent !== (d?.name ?? L.title)) {
     $('name').textContent = d?.name ?? L.title;
     if (moves() && !first) gsap.fromTo($('name'), { y: 9, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: 'power3.out', overwrite: true, clearProps: 'transform,opacity' });
   }
-  $('note').textContent = d?.note || (d ? `${kindOf() === 'story' ? 'Story' : kindOf() === 'reel' ? 'Reel' : d.post?.files.length > 1 ? `Post, ${d.post.files.length} pictures` : 'Post'}${d[kindOf()] ? `, ${Math.round(d[kindOf()].w)} × ${Math.round(d[kindOf()].h)}` : ''}` : '');
+  $('note').textContent = d?.note || (d ? `${kindOf() === 'story' ? 'Story' : kindOf() === 'reel' ? 'Reel' : d.post?.files.length > 1 ? `Post, ${d.post.files.length} pictures` : 'Post'}${it ? `, ${Math.round(it.w)} × ${Math.round(it.h)}` : ''}` : '');
   if (two && $('ab').hidden && moves()) gsap.fromTo($('ab'), { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.34, delay: 0.05, ease: 'power2.out', overwrite: true, clearProps: 'opacity,transform' });
   $('ab').hidden = !two;
   if (two) {
@@ -205,7 +215,7 @@ function bars() {
   $('star').hidden = L.designs.length < 2;
   $('compare').hidden = L.designs.length < 2;
   $('compare').setAttribute('aria-pressed', two);
-  const screens = SCREENS.filter((s) => has(s.shows));
+  const screens = SCREENS.filter((s) => can(s.shows));
   $('screens').innerHTML = screens.map((s) => `<button data-s="${s.id}" class="${s.id === S.screen ? 'on' : ''}" title="${s.says}" ${s.id === S.screen ? 'aria-current="true"' : ''}>${s.name}</button>`).join('');
   glide($('screens'), 'at-line');
   if (two) glide($('ab'), 'at-pill');
@@ -241,19 +251,19 @@ let rowSig = '', ship = null;
 const shows = new Map();                                                               // what each little picture showed last: it stays until the next one is made
 function strip() {
   const kind = kindOf(), row = $('strip'), sig = JSON.stringify([kind, L.designs, S.bleed]), was = new Map();
-  row.hidden = L.designs.length < 2 && innerWidth < 900;
+  row.hidden = L.designs.length < 2 && innerWidth < 900 && !P.own;
   if (sig !== rowSig) {
     rowSig = sig;
     for (const e of row.querySelectorAll('.shot')) { was.set(e.parentElement.dataset.id, e.offsetWidth); window.gsap?.killTweensOf(e); e.style.width = ''; }
-    patch(row, L.designs.map((d) => {
-      const i = shown(d, kind) ?? shown(d, d.post ? 'post' : 'story'), f = i?.files[0], id = f && !f.film ? `${f.src}|${i.bleed ? JSON.stringify(i.bleed) : ''}` : '', now = id && (tile(i) || shows.get(d.id));
+    patch(row, (P.own ? `<button class="thumb add" data-is="+" data-act="add"><span class="shot">${icon('plus')}<b>Yours</b></span><span class="label">Put in your own<small>Or drop them anywhere here</small></span></button>` : '') + L.designs.map((d) => {
+      const i = shown(d, kind), f = i?.files[0], id = f && !f.film ? `${f.src}|${i.bleed ? JSON.stringify(i.bleed) : ''}` : '', now = id && (tile(i) || shows.get(d.id));
       if (now) shows.set(d.id, now);
       const pic = !i ? '' : f.film ? `<video data-is="${safe(f.src)}" src="${safe(f.src.endsWith('/') ? f.src + 'plain.mp4' : f.src)}#t=0.5" muted playsinline preload="metadata"></video>` : `<img data-of="${safe(id)}" ${now ? `src="${now}"` : ''} alt="">`;
       return `<button class="thumb" data-id="${safe(d.id)}" data-is="${safe(d.id)}" aria-label="${safe(d.name)}"><span class="shot" style="--ratio:${i ? (i.w / i.h).toFixed(4) : 0.8}">${pic}</span><span class="label" dir="auto">${safe(d.name)}<small>${safe(d.note)}</small></span><span class="tag" hidden></span><span class="star" hidden>${icon('starred', 1)}</span></button>`;
     }).join(''));
   }
   const both = S.b && S.side === 'both';
-  for (const t of row.querySelectorAll('.thumb')) {
+  for (const t of row.querySelectorAll('.thumb[data-id]')) {
     const id = t.dataset.id, tag = S.b && (id === S.a || id === S.b);
     t.classList.toggle('on', id === S[side()]);
     t.classList.toggle('on2', !!both && id === S.b);
@@ -285,25 +295,39 @@ const row = (act, name, says, on) => `<button class="opt" role="switch" aria-che
 const seg = (act, list, at) => `<div class="seg" role="group">${list.map((x) => `<button data-act="${act}" data-v="${x.id}" class="${x.id === at ? 'on' : ''}" title="${x.says ?? ''}">${x.name}</button>`).join('')}</div>`;
 
 function panel() {
-  const d = now(), kind = kindOf(), b = d ? S.bleed[key(d)] ?? { room: 0, how: 'edge', x: 50, y: 50, to: '' } : null, film = d?.[kind]?.files.some((f) => f.film), f = finds.get(d?.id) ?? [], fresh = !$('inside').firstElementChild;
+  const d = now(), kind = kindOf(), it = itemOf(d, kind), b = it && bleedOf(d, kind, it), film = it?.files.some((f) => f.film), f = finds.get(d?.id) ?? [], fresh = !$('inside').firstElementChild;
   const what = kind === 'post' ? 'post' : kind;
   patch($('inside'), `<section data-is="device"><h2>Device</h2><div class="devices">${[...DEVICES].map((x) => { const k = 62 / 1240, w = x.kind === 'desktop' ? 74 : Math.max(20, x.w * k * (x.kind === 'tablet' ? 0.95 : 1.12)), h = x.kind === 'desktop' ? 48 : Math.max(28, x.h * k * (x.kind === 'tablet' ? 0.95 : 1.12)); return `<button data-act="on" data-v="${x.id}" class="${x.id === S.on ? 'on' : ''}"><span class="shape"><i style="width:${w}px;height:${h}px;${x.fold === 'v' ? 'background-image:linear-gradient(90deg,transparent calc(50% - .75px),currentColor calc(50% - .75px) calc(50% + .75px),transparent calc(50% + .75px))' : x.fold ? 'background-image:linear-gradient(transparent calc(50% - .75px),currentColor calc(50% - .75px) calc(50% + .75px),transparent calc(50% + .75px))' : ''}"></i></span><span>${x.name}</span></button>`; }).join('')}</div>
   ${row('frame', 'The device around it', 'Off: only its screen', S.frame)}${row('chrome', 'Instagram’s screen', 'Off: only the picture, where it stands', S.chrome)}
   <div class="opt"><span>Instagram in${dusk ? '<small>Something on this device darkens pages. Turn it off for this page to see Light as it is.</small>' : ''}</span>${seg('dark', [{ id: 'light', name: 'Light' }, { id: 'dark', name: 'Dark' }], dark() ? 'dark' : 'light')}</div>
   ${row('marks', 'What gets covered', 'Marks where Instagram’s buttons and words stand on the picture', S.marks)}</section>
+  ${P.own ? yours(d) : ''}
   ${f.length ? `<section data-is="finds"><h2>To look at in “${safe(d.name)}”</h2><ul class="finds">${f.map((x, i) => `<li><button data-act="find" data-v="${i}"><span>${safe(x.says)}<small>${safe(x.at)}</small></span></button></li>`).join('')}</ul></section>` : ''}
-  ${d && d[kind] && !film ? `<section data-is="bleed"><h2>Bleed <span>${safe(d.name)}, ${what}</span></h2><p class="quiet">Carries the picture’s own edge outward, so what is in it sits further in.</p>
+  ${it && !film ? `<section data-is="bleed"><h2>Bleed <span>${safe(d.name)}, ${what}</span></h2><p class="quiet">Carries the picture’s own edge outward, so what is in it sits further in.</p>
   <div class="slide"><span class="pull" style="--at:${b.room * 4}%;--n:${b.room / 25}"><img src="ship.svg" alt=""><input type="range" min="0" max="25" step="1" value="${b.room}" aria-label="Room at the edge" data-act="room"></span><output>${b.room} %</output></div>
   <div class="two">${seg('how', HOWS, b.how)}<div class="lean" role="group" aria-label="Where it leans to">${[0, 50, 100].map((y) => [0, 50, 100].map((x) => `<button data-act="lean" data-v="${x}:${y}" class="${b.x === x && b.y === y ? 'on' : ''}" aria-label="${['Left', 'Middle', 'Right'][x / 50]}, ${['top', 'middle', 'foot'][y / 50]}"></button>`).join('')).join('')}</div></div>
   <div class="two">${seg('to', SHAPES.map((s) => ({ id: s.id, name: s.name })), b.to ?? '')}</div>
   <button class="go" data-act="save">${icon('save')}Save this picture</button></section>` : ''}
   ${L.pairs.length ? `<section data-is="pairs"><h2>Put side by side</h2><ul class="finds pairs">${L.pairs.map((p, i) => `<li><button data-act="pair" data-v="${i}"><span>${safe(find(p.a).name)} or ${safe(find(p.b).name)}?<small>${safe(p.why ?? '')}</small></span></button></li>`).join('')}</ul></section>` : ''}
   <section data-is="picks">${S.picks.length ? `<h2>Picked</h2><p>${S.picks.map((p) => safe(find(p).name)).join(', ')}</p><button class="go second" data-act="copy-picks">Copy my picks</button>` : ''}
-  <button class="go second" data-act="copy-link">Copy a link to this view</button></section>`);
+  ${L.yours ? '' : '<button class="go second" data-act="copy-link">Copy a link to this view</button>'}</section>`);
   for (const [i, g] of [...$('inside').querySelectorAll('.seg')].entries()) glide(g, 'at-pill', `seg ${g.firstElementChild?.nextElementSibling?.dataset.act ?? i}`);
   const rail = $('inside').querySelector('.devices'), on = rail.querySelector('.on');
   glide(rail, 'at-device', 'devices');
   if (on && (fresh || on.offsetLeft < rail.scrollLeft || on.offsetLeft + on.offsetWidth > rail.scrollLeft + rail.clientWidth)) rail.scrollTo({ left: on.offsetLeft - rail.clientWidth / 2 + 43, behavior: fresh || !moves() ? 'auto' : 'smooth' });
+}
+
+/** On a website: what somebody puts in themselves, and what is said about it. */
+function yours(d) {
+  if (!L.yours) return `<section data-is="yours"><h2>Put in your own</h2><p class="quiet">This is a made-up bakery. What you put in stays in this browser: nothing is sent anywhere.</p><button class="go" data-act="add">${icon('plus')}Choose pictures or films</button></section>`;
+  const posts = L.designs.filter((x) => x.post && !x.post.files[0].film), one = posts.length === 1 && posts[0].id === 'swipe', a = L.account;
+  return `<section data-is="yours"><h2>Yours <span>Stays in this browser</span></h2>
+  <label class="field"><span>What you call it</span><input data-said="name" maxlength="60" value="${safe(d.name)}" dir="auto"></label>
+  <label class="field"><span>The words under it</span><textarea data-said="caption" rows="2" dir="auto">${safe(d.caption ?? '')}</textarea></label>
+  <div class="field who"><button data-act="face" aria-label="Your picture">${a.picture ? `<img src="${safe(a.picture)}" alt="">` : crew('#38BDF8')}</button><label><span>Your name there</span><input data-said="account" maxlength="30" value="${safe(a.name)}" autocapitalize="none" autocorrect="off" spellcheck="false"></label></div>
+  ${posts.length > 1 || one ? row('swipe', 'One post to swipe through', 'All of these pictures in one', one) : ''}
+  <button class="go" data-act="add">${icon('plus')}Put in more</button>
+  <div class="two"><button class="go second" data-act="remove">Take this out</button><button class="go second" data-act="clear">Take all out</button></div></section>`;
 }
 
 /** The settings. On a phone they come up as a sheet, and what stands on the stage makes room for it: what is changed there has to be seen. */
@@ -370,16 +394,16 @@ function compare() {
 }
 let bleeding;
 function bleedBy(patch, how) {
-  const k = key(now()), b = { room: 0, how: 'edge', x: 50, y: 50, to: '', ...S.bleed[k], ...patch };
+  const k = key(now()), b = { ...bleedOf(now()), ...patch };
   S.bleed = { ...S.bleed, [k]: b };
   draw(how);
   clearTimeout(bleeding);
   bleeding = setTimeout(inspect, 700);
 }
 async function save() {
-  const d = now(), kind = kindOf(), b = S.bleed[key(d)] ?? {};
-  for (const [i, f] of d[kind].files.entries()) {
-    const c = bleed(await picture(f), b), a = document.createElement('a'), n = d[kind].files.length > 1 ? `-${i + 1}` : '';
+  const d = now(), kind = kindOf(), it = itemOf(d), b = bleedOf(d, kind, it);
+  for (const [i, f] of it.files.entries()) {
+    const c = bleed(await picture(f), b), a = document.createElement('a'), n = it.files.length > 1 ? `-${i + 1}` : '';
     a.href = URL.createObjectURL(await blob(c));
     a.download = `${d.id}-${kind}${n}${b.room ? `-bleed${b.room}` : ''}.png`;
     a.click();
@@ -404,10 +428,40 @@ function pick() {
   const id = now().id, on = S.picks.includes(id);
   S.picks = on ? S.picks.filter((p) => p !== id) : [...S.picks, id];
   localStorage.setItem(`unposted:${L.title}`, JSON.stringify({ picks: S.picks }));
-  if (L.keeps) fetch('picks', { method: 'POST', body: JSON.stringify({ picks: S.picks }) }).catch(() => {});
+  if (L.keeps) P.keep(S.picks);
   set({});
   say(on ? 'Taken off your picks' : `Picked: ${now().name}`);
 }
+/** Pictures and films somebody has chosen, dropped or pasted: in they go, and the first of them is shot into place. */
+async function take(files) {
+  if (!files.length) return;
+  hush();
+  const { added, bad } = await P.add(files);
+  if (bad.length) say(`${bad[0]} can’t be shown in this browser`);
+  if (!added.length) return;
+  await load();
+  const d = find(added[0]);
+  up(false);
+  set({ a: d.id, b: '', side: 'a', marks: false, screen: d.post ? (kindOf() === 'post' ? S.screen : 'home') : d.reel?.files[0].film ? 'reel' : 'story' }, true, { ship: true });
+}
+/** Asks the browser for files; it calls back with what was chosen. */
+function choosing(accept, many, then) {
+  const i = Object.assign(document.createElement('input'), { type: 'file', accept, multiple: many });
+  i.style.display = 'none';
+  i.onchange = () => { then([...i.files]); i.remove(); };
+  document.body.append(i);                                                             // Safari lets go of one that isn't on the page
+  i.click();
+}
+/** What the figure says, in words, until something else is touched. */
+let hushed = false;
+function tell(words, act) {
+  $('says').innerHTML = `<p>${words}</p>${act ? `<button class="go">${act.name}</button>` : ''}`;
+  if (act) $('says').querySelector('button').onclick = () => { hush(); act.do(); };
+  $('says').hidden = false;
+  if (moves()) gsap.fromTo($('says'), { opacity: 0, y: -10, scale: 0.94 }, { opacity: 1, y: 0, scale: 1, duration: 0.4, ease: 'back.out(1.6)', clearProps: 'all' });
+}
+function hush() { $('says').hidden = true; hushed = true; }
+
 function whole(on) { full = on; if (on) up(false); draw(); }
 
 const ACT = {
@@ -415,14 +469,24 @@ const ACT = {
   how: (v) => { bleedBy({ how: v }); panel(); }, lean: (v) => { const [x, y] = v.split(':').map(Number); bleedBy({ x, y }); panel(); }, to: (v) => { bleedBy({ to: v }); panel(); }, save,
   find: (v) => { const f = finds.get(now().id)[v]; up(false); set({ screen: f.screen, on: f.on, marks: true, chrome: true }); },
   pair: (v) => { const p = L.pairs[v]; up(false); set({ a: p.a, b: p.b, side: innerWidth < 900 ? 'a' : 'both' }); },
+  add: () => choosing('image/*,video/*', true, take), face: () => choosing('image/*', false, async ([f]) => { if (!f) return; await P.account({ picture: f }).catch(() => say('That picture can’t be shown in this browser')); await load(); }),
+  swipe: async () => { const on = !L.designs.some((d) => d.id === 'swipe'); await P.swipe(on); S.b = ''; S.side = 'a'; await load(); if (on) set({ a: 'swipe' }, true, { ship: true }); else set({}); },
+  remove: async () => { const d = now(), n = beside(1); if (S.b) Object.assign(S, { b: '', side: 'a' }); S.a = n.id; await P.remove(d); await load(); set({}, true, { ship: true }); },
+  clear: async () => { await P.clear(); Object.assign(S, parse('')); await load(); set({}, true, { ship: true }); },
   'copy-link': () => copy(location.href, 'The link is copied'), 'copy-picks': () => copy(`My picks: ${S.picks.map((p) => find(p).name).join(', ')}\n${location.href}`, 'Your picks are copied'),
 };
 $('inside').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && b.tagName === 'BUTTON') ACT[b.dataset.act]?.(b.dataset.v); });
+$('inside').addEventListener('input', (e) => {
+  const { said } = e.target.dataset, d = now();
+  if (said === 'account') { P.account({ name: e.target.value.trim() || 'yourname' }); L.account.name = e.target.value.trim() || 'yourname'; return draw({ plain: true }); }
+  if (said) { P.say(d, { [said]: e.target.value }); d[said] = e.target.value; rowSig = ''; return draw({ plain: true }); }
+});
 $('inside').addEventListener('input', (e) => { if (e.target.dataset.act !== 'room') return; const v = Number(e.target.value); const r = e.target.parentElement; r.style.setProperty('--at', `${v * 4}%`); r.style.setProperty('--n', v / 25); r.nextElementSibling.textContent = `${v} %`; bleedBy({ room: v }, { now: true }); });
 $('screens').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) set({ screen: b.dataset.s }); });
 $('strip').addEventListener('click', (e) => {
   const b = e.target.closest('[data-id]');
   if (b) choose(b.dataset.id, { ship: true });
+  else if (e.target.closest('.add')) ACT.add();
 });
 $('ab').addEventListener('click', (e) => { const b = e.target.closest('[data-side]'); if (b) set({ side: b.dataset.side }); });
 $('chip').addEventListener('click', () => { const f = finds.get(now().id); if (f.length === 1) ACT.find(0); else up(true); });
@@ -484,9 +548,31 @@ stage.addEventListener('pointerup', away);
 stage.addEventListener('pointercancel', away);
 stage.addEventListener('click', (e) => { if (e.timeStamp - gone > 80 && S.b && S.side !== 'both') flip(); else if (document.body.classList.contains('sheet') && !e.target.closest('.slot')) up(false); });
 
+// On a website: what is dropped or pasted anywhere goes in, a folder too.
+if (P.own) {
+  const walk = async (e, at = '') => {
+    if (!e) return [];
+    if (e.isFile) return [await new Promise((yes, no) => e.file(yes, no)).then((f) => Object.assign(f, { path: at + f.name }))];
+    const r = e.createReader(), all = [];
+    for (let some; (some = await new Promise((yes, no) => r.readEntries(yes, no))).length; ) all.push(...some);
+    return (await Promise.all(all.filter((x) => !x.name.startsWith('.')).map((x) => walk(x, `${at}${e.name}/`)))).flat();
+  };
+  addEventListener('dragover', (e) => { if (![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); document.body.classList.add('drop'); });
+  addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
+  addEventListener('drop', async (e) => {
+    e.preventDefault();
+    document.body.classList.remove('drop');
+    const es = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter(Boolean), one = es.length === 1 && es[0].isDirectory, files = es.length ? (await Promise.all(es.map((x) => walk(x)))).flat() : [...e.dataTransfer.files];
+    if (one) for (const f of files) f.path = f.path.slice(es[0].name.length + 1);          // the folder itself is the top, as on a computer
+    take(files);
+  });
+  addEventListener('paste', (e) => { if (e.clipboardData?.files.length) take([...e.clipboardData.files]); });
+  addEventListener('pointerdown', (e) => { if (!e.target.closest('#says')) hush(); }, true);
+}
+
 addEventListener('keydown', (e) => {
-  if (e.target.matches('input') || e.metaKey || e.ctrlKey || e.altKey) return;
-  const k = e.key.toLowerCase(), screens = SCREENS.filter((s) => has(s.shows));
+  if (e.target.matches('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase(), screens = SCREENS.filter((s) => can(s.shows));
   if (k === 'arrowright' || k === 'arrowdown') step(1);
   else if (k === 'arrowleft' || k === 'arrowup') step(-1);
   else if (k === ' ' && S.b) flip();
@@ -519,7 +605,10 @@ function probe() {
 probe();
 for (const t of [60, 400, 1500, 4000]) setTimeout(probe, t);
 
-try { new EventSource('live').onmessage = () => load(); } catch { /* a copy without its server: nothing changes under it */ }
+P.live(() => load());
 import('./flick.js').catch(() => {});
-load().catch((e) => say(e.message));
+load().then(() => {
+  if (!L.demo || innerWidth >= 900) return;
+  setTimeout(() => { if (!hushed) tell('A made-up bakery, to show how it works. Yours can stand here in a moment, and it stays on your phone.', { name: 'Put in your own', do: ACT.add }); }, 1900);
+}).catch((e) => say(e.message));
 Object.assign(window, { unposted: { get state() { return S; }, get list() { return L; }, get finds() { return finds; }, get views() { return [one, two]; }, set, whole, choose, step } });

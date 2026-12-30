@@ -18,7 +18,7 @@ function kids(a, b) {
       for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) o.removeAttribute(name);
       for (const { name, value } of n.attributes) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
       if (o.nodeName === 'INPUT' && document.activeElement !== o && o.value !== n.getAttribute('value')) o.value = n.getAttribute('value');
-      kids(o, n);
+      if (o.nodeName === 'TEXTAREA') { if (document.activeElement !== o && o.value !== n.value) o.value = n.value; } else kids(o, n);
     }
   }
   for (const o of old.slice(now.length)) o.remove();
