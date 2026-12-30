@@ -121,6 +121,22 @@ function media(f, by) {
 /** Fetches a picture before it is needed. A film fetches itself when it is seen. */
 export const ahead = (f) => { if (f?.files.length && !f.files[0].film) media(f); };
 
+/**
+ * Stands one view in the middle of a room on the stage ({ x, y, w, h }), or two beside each other or one over the other, whichever leaves them
+ * larger. How large each is follows from its `dev` and `framed`; `most` is the largest a point may get. Returns how large that is.
+ */
+export function stand(views, room, { gap = 0, most = 9, plain = false } = {}) {
+  const out = views.map((v) => outside(v.dev, v.framed)), all = (n) => out.reduce((s, o) => s + o[n], 0), one = (n) => Math.max(...out.map((o) => o[n])), gaps = gap * (views.length - 1);
+  const beside = Math.min((room.w - gaps) / all('w'), room.h / one('h')), over = Math.min(room.w / one('w'), (room.h - gaps) / all('h')), k = Math.min(Math.max(beside, over), most), row = beside >= over;
+  let at = row ? (room.w - all('w') * k - gaps) / 2 : (room.h - all('h') * k - gaps) / 2;
+  views.forEach((v, i) => {
+    const w = out[i].w * k, h = out[i].h * k, [x, y] = row ? [at, (room.h - h) / 2] : [(room.w - w) / 2, at];
+    v.place(v.dev, v.framed, k, Math.round(room.x + x), Math.round(room.y + y), plain);
+    at += (row ? w : h) + gap;
+  });
+  return k;
+}
+
 export class View {
   layers = []; face = null; win = { x: 0, y: 0, w: 0, h: 0, r: 0 };
 
@@ -326,6 +342,7 @@ export class View {
     if (was?.id === face.id) return was.bleed || face.bleed ? this.#pour(face, how) : void (this.face = face);
     const m = media(face, this), old = this.m.firstElementChild, turn = (this.turn = (this.turn ?? 0) + 1);
     if (!m.now && !how.waited && was) return void m.ready.then(() => { if (turn === this.turn) this.#look(face, { ...how, waited: true }); });   // the one before stays until this one can be seen
+    if (!m.now && face.bleed) m.ready.then(() => { if (turn === this.turn && this.layer.hero) this.#fill(); });      // one with a bleed is drawn: from something that is there
     const at = this.#at(), alike = !!was && !was.bleed && !face.bleed && was.files[at]?.src === face.files[0]?.src;
     const change = !how.plain && moves() && !alike && this.layer.hero && old ? this.#before(how) : null, last = how.last ?? (how.ship ? 0.72 : 0.56);
     this.#put(face, m.el);

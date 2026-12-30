@@ -1,35 +1,9 @@
-/* The tool's own look: that of pxlshpr.app. Instagram's screens have their own, in instagram.css, and the devices theirs, in devices.css. */
+/* The tool's page: where its parts stand. How its letters, colours and controls look is said in look.css. */
 
-@font-face { font-family: Handjet; src: url(fonts/handjet.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
-@font-face { font-family: 'Space Grotesk'; src: url(fonts/space-grotesk.woff2) format('woff2'); font-weight: 300 700; font-display: swap; }
-/* The letters beyond plain English: only fetched for a name that has one. */
-@font-face { font-family: Handjet; src: url(fonts/handjet-more.woff2) format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+A1-B6, U+B8-BC, U+BE-D6, U+D8-24F, U+370-4FF, U+590-6FF, U+750-77F, U+1E00-1EFF, U+20A0-20CF, U+2116, U+FB50-FDFF, U+FE70-FEFF; }
-@font-face { font-family: 'Space Grotesk'; src: url(fonts/space-grotesk-more.woff2) format('woff2'); font-weight: 300 700; font-display: swap; unicode-range: U+A1-B6, U+B8-BC, U+BE-D6, U+D8-24F, U+1E00-1EFF, U+20A0-20CF, U+2116; }
-
-:root {
-  color-scheme: light dark;
-  --purple: #C084FC; --pink: #F472B6; --orange: #FB923C; --gold: #FBBF24; --sky: #38BDF8; --night: #1F1235;
-  --ground: #F3EFFC; --panel: #FFFFFF; --line: #D5CAEE; --ink: #1F1235; --soft: #6F6390; --well: #E4DBF6;
-  --top: env(safe-area-inset-top, 0px); --foot-room: env(safe-area-inset-bottom, 0px);
-  --edge: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAMCAYAAABfnvydAAAALElEQVR42mNgYGD4z4AK0PmEwX8cOv+TbQJWE/Eqoo4J+DCCgS5BsglYTQIAR7Mxz4LrWYYAAAAASUVORK5CYII=);
-  --side: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAYAAADN5B7xAAAAKklEQVR42mNgYGD4j4YZ8NGMSBxkABNnxCJHnMnoJpFkAwMRfmAYxH4AAFofIetsgkndAAAAAElFTkSuQmCC);
-  --awake: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='6' fill='%2338BDF8'/%3E%3Cpath fill='%231F1235' d='M8 8h4v9H8zM16 8h4v9h-4z'/%3E%3C/svg%3E");
-  --asleep: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='6' fill='%23FFFFFF'/%3E%3Cpath fill='%236F6390' d='M6 13h6v3H6zM16 13h6v3h-6z'/%3E%3C/svg%3E");
-  /* a picture's corners, in pixels */
-  --pix: polygon(0 6px, 3px 6px, 3px 3px, 6px 3px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px));
-}
-@media (prefers-color-scheme: dark) { :root { --ground: #170C2B; --panel: #231541; --line: #3D2B66; --ink: #F3EEFF; --soft: #A598C9; --well: #2D1D4D; } }
-:root.dusk { color-scheme: dark; --ground: #170C2B; --panel: #231541; --line: #3D2B66; --ink: #F3EEFF; --soft: #A598C9; --well: #2D1D4D; }
-
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--ground); }
 body { color: var(--ink); font: 400 15px/20px 'Space Grotesk', system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden; display: flex; flex-direction: column; height: 100dvh; padding-top: var(--top); -webkit-user-select: none; user-select: none; }
-#probe, #probe2 { position: fixed; width: 0; height: 0; }
-#probe2 { background: #fff; }
-button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
-:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; border-radius: 6px; }
-[hidden] { display: none !important; }
-.names b, .ab button i, .screens button, .panel h2, .panel > header b, .made header b, .go, .empty b, .thumb .label, .thumb .tag, .brand b, .slide output { font-family: Handjet, sans-serif; font-weight: 620; font-variation-settings: 'ELSH' 2; letter-spacing: -.005em; }
+
+.names b, .panel h2, .panel > header b, .made header b, .empty b, .thumb .label, .thumb .tag, .brand b { font-family: Handjet, sans-serif; font-weight: 620; font-variation-settings: 'ELSH' 2; letter-spacing: -.005em; }
 
 /* ---- Over it ---- */
 .top, .ab, .screens, .strip-of { z-index: 3; }
@@ -37,15 +11,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .brand { flex: none; display: flex; align-items: center; margin-right: 11px; color: inherit; text-decoration: none; }
 .brand .crew { display: block; width: 34px; height: 34px; }
 .brand b { display: none; }
-.crew .eyes { animation: blink 4.7s infinite; transform-origin: 0 12.5px; }
-@keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
 .sees .brand .eyes { animation: look 5.2s steps(1) infinite; }                            /* it looks at what it has found */
 @keyframes look { 0%, 100% { transform: translate(2px, 3px); } 46% { transform: translate(2px, 3px) scaleY(.12); } 48% { transform: translate(-1px, 3px); } 72% { transform: translate(-1px, 3px) scaleY(.12); } 74% { transform: translate(2px, 3px); } }
 .names { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .names b { font-size: 26px; line-height: 25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .names small, #chip { font-size: 14px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--soft); }
 #chip { display: flex; align-items: center; gap: 7px; font-weight: 500; text-align: left; margin: -6px 0; padding: 6px 0; color: var(--ink); }
-#chip::before, .finds button::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 2.5px; background: var(--pink); }
+#chip::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 2.5px; background: var(--pink); }
 .knob { position: relative; flex: none; width: 44px; height: 44px; border-radius: 11px; display: grid; place-items: center; }
 .top .knob { width: 41px; }
 .knob svg { display: block; }
@@ -54,32 +26,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #star[aria-pressed="true"]::before { opacity: 0; }
 #star[aria-pressed="true"] svg { color: var(--gold); filter: drop-shadow(0 2px 0 var(--night)) drop-shadow(0 -2px 0 var(--night)) drop-shadow(2px 0 0 var(--night)) drop-shadow(-2px 0 0 var(--night)); }
 
-.ab { display: flex; margin: 0 14px 6px; padding: 4px; border-radius: 14px; background: var(--well); }
-.ab button { position: relative; flex: 1 1 0; min-width: 0; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 500; padding: 0 8px; transition: color .16s; }
-.ab button[data-side="both"] { flex: 0 0 66px; }
-.ab button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ab button i, .thumb .tag { flex: none; width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center; font-style: normal; font-size: 19px; line-height: 20px; color: var(--night); background: var(--purple); }
-.ab [data-side="b"] i, .thumb .tag.b { background: var(--orange); }
-.ab button.on, .seg button.on { color: var(--ground); }
-.at-pill { border-radius: 10px; background: var(--ink); }
-.dusk .at-pill { box-shadow: 0 0 0 2px currentColor; }                                  /* an extension that darkens pages takes a light ground away, and leaves lines */
-
-.at-line, .at-pill, .at-ring, .at-ship, .at-device { position: absolute; left: 0; top: 0; pointer-events: none; }
-.screens, .ab, .strip-of, .devices, .seg { position: relative; }
-
 #stage { position: relative; flex: 1; min-height: 0; touch-action: pan-y; }
 .slot { position: absolute; left: 0; top: 0; }
-.sky { position: fixed; left: 0; top: 0; z-index: 8; pointer-events: none; image-rendering: pixelated; }
 .empty { position: absolute; inset: 0; padding: 30px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; color: var(--soft); }
 .empty .crew { width: 74px; height: 74px; margin-bottom: 12px; }
 .empty b { font-size: 36px; line-height: .95; color: var(--ink); }
 .empty span { max-width: 32ch; line-height: 1.4; font-size: 16px; }
 
-/* ---- Under it: the screens, and the posts with the ship on the one that is shown ---- */
-.screens { display: flex; gap: 0; padding: 2px 8px 0; justify-content: center; }
-.screens button { position: relative; height: 40px; padding: 0 12px; font-size: 23px; line-height: 1; color: var(--soft); transition: color .16s; }
-.screens button.on { color: var(--ink); }
-.at-line::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 4px; background: currentColor; }
+/* ---- Under it: the posts, with the ship on the one that is shown ---- */
 
 /* Every little picture has its size from here and not from the picture in it: Safari takes a picture's own width for the button's, and the second one would start a screen further on. */
 .strip-of { --tall: 64px; --above: 30px; display: flex; justify-content: safe center; gap: 11px; padding: var(--above) 18px calc(13px + var(--foot-room)); overflow: auto hidden; scrollbar-width: none; scroll-padding: 0 18px; }
@@ -113,44 +67,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .inside p { margin: 0 0 10px; }
 .inside p.quiet { color: var(--soft); font-size: 14px; line-height: 19px; }
 
-.devices { display: flex; gap: 4px; margin: 0 -20px 6px; padding: 0 20px; overflow: auto hidden; scrollbar-width: none; scroll-padding: 0 20px; align-items: flex-end; }
-.devices::-webkit-scrollbar { display: none; }
-.devices button { position: relative; flex: none; width: 86px; padding: 12px 4px 8px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; gap: 9px; font-size: 13px; line-height: 15px; font-weight: 500; color: var(--soft); text-align: center; transition: color .16s; }
-.devices button .shape { height: 62px; display: grid; place-items: center; }
-.devices button .shape i { position: relative; display: block; border: 2.5px solid currentColor; border-radius: 5px; transition: background-color .16s; }
-.devices button .shape i::before { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 7px; margin: -5px 0 0 -5px; background: linear-gradient(90deg, var(--night) 3px, transparent 0 7px, var(--night) 0); opacity: 0; }
-.devices button.on { color: var(--ink); }
-.devices button.on .shape i { background-color: var(--sky); border-color: var(--night); }
-.devices button.on .shape i::before { opacity: 1; animation: blink 4.7s infinite; }                /* the one that is chosen is awake */
-.at-device { border-radius: 14px; background: var(--well); }
-.devices button span:last-child { min-height: 30px; }
-
 .opt { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 54px; width: 100%; padding: 6px 0; text-align: left; font-size: 16px; font-weight: 500; }
 .opt + .opt { border-top: 2px solid var(--line); }
 .opt small { display: block; color: var(--soft); font-size: 14px; line-height: 18px; font-weight: 400; }
-/* A switch is one of the crew: asleep when it's off. */
-.switch { flex: none; position: relative; width: 56px; height: 34px; border-radius: 10px; background: var(--line); transition: background .2s; }
-.switch::before, .switch::after { content: ""; position: absolute; left: 4px; top: 4px; width: 26px; height: 26px; background: var(--asleep) 0 0 / 100% 100%; transition: transform .26s cubic-bezier(.3, 1.5, .5, 1), opacity .14s; }
-.switch::after { background-image: var(--awake); opacity: 0; }
-[aria-checked="true"] .switch { background: var(--ink); }
-[aria-checked="true"] .switch::before, [aria-checked="true"] .switch::after { transform: translateX(22px); }
-[aria-checked="true"] .switch::after { opacity: 1; }
-.seg { display: flex; padding: 4px; border-radius: 13px; background: var(--well); }
-.seg button { position: relative; flex: 1; min-width: 0; height: 38px; border-radius: 10px; font-size: 15px; font-weight: 500; padding: 0 7px; transition: color .16s; }
 .opt .seg { flex: 0 0 168px; }
-
-/* The ship again: what is pulled is always pulled by it. */
-.slide { display: flex; align-items: center; gap: 14px; }
-.slide output { flex: 0 0 48px; text-align: right; font-size: 25px; line-height: 1; }
-.slide .pull { position: relative; flex: 1; height: 44px; }
-.slide .pull::before { content: ""; position: absolute; left: 0; right: 0; top: 26px; height: 6px; background: linear-gradient(90deg, var(--ink) var(--at, 0%), var(--line) var(--at, 0%)); -webkit-mask: linear-gradient(90deg, #000 6px, transparent 0) 0 0 / 10px 6px; mask: linear-gradient(90deg, #000 6px, transparent 0) 0 0 / 10px 6px; }
-.slide .pull img { position: absolute; left: calc(15px + (100% - 30px) * var(--n, 0)); top: 4px; width: 30px; height: 32px; margin-left: -15px; image-rendering: pixelated; pointer-events: none; transition: scale .18s; transform-origin: 50% 100%; }
-.slide .pull:active img { scale: 1.2; }
-.slide .pull input { -webkit-appearance: none; appearance: none; position: absolute; inset: 0; width: 100%; height: 44px; margin: 0; opacity: 0; cursor: grab; }
-.slide .pull input::-webkit-slider-runnable-track { height: 44px; }
-.slide .pull input::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 44px; }
-.slide .pull input::-moz-range-thumb { width: 30px; height: 44px; border: 0; }
-.slide .pull:has(input:focus-visible) { outline: 3px solid var(--pink); outline-offset: 2px; border-radius: 6px; }
 
 .two { display: flex; gap: 10px; margin-top: 12px; align-items: center; }
 .two > .seg { flex: 1; min-width: 0; }
@@ -158,15 +78,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .lean button { width: 26px; height: 26px; display: grid; place-items: center; }
 .lean button::before { content: ""; width: 6px; height: 6px; border-radius: 1.5px; background: var(--soft); opacity: .6; }
 .lean button.on::before { width: 18px; height: 18px; border-radius: 0; background: var(--awake) 0 0 / 100% 100%; opacity: 1; }
-.go { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; margin-top: 14px; border-radius: 12px; background: var(--ink); color: var(--ground); font-size: 24px; line-height: 1; text-align: center; padding: 6px 16px; }
-.go.second { background: var(--well); color: var(--ink); }
-.finds { list-style: none; margin: 0; padding: 0; }
-.finds li { border-top: 2px solid var(--line); }
-.finds li:first-child { border-top: 0; }
-.finds button { display: flex; gap: 12px; width: 100%; padding: 11px 0; text-align: left; font-size: 16px; line-height: 21px; font-weight: 500; }
-.finds button::before { width: 12px; height: 12px; margin-top: 5px; border-radius: 3px; }
-.finds.pairs button::before { width: 24px; background: linear-gradient(90deg, var(--purple) 50%, var(--orange) 0); }
-.finds small { display: block; color: var(--soft); font-size: 14px; line-height: 18px; font-weight: 400; }
+
 /* What somebody puts in themselves */
 .field { display: block; margin: 0 0 12px; }
 .field span { display: block; margin-bottom: 5px; font-weight: 500; }
@@ -197,16 +109,6 @@ body.drop::after { content: "Let go, and it’s in. It stays in your browser."; 
 #pics img + img, #pics:has(img + img) img { max-width: 78%; flex: none; }
 .made p { margin: 10px 0 0; text-align: center; color: var(--soft); }
 .made p:empty { display: none; }
-
-.toast { position: fixed; z-index: 40; left: 50%; bottom: calc(158px + var(--foot-room)); transform: translate(-50%, 16px); opacity: 0; pointer-events: none; width: max-content; max-width: calc(100vw - 40px); padding: 12px 16px; border-radius: 12px; background: var(--ink); color: var(--ground); font-weight: 500; text-align: center; transition: opacity .2s, transform .25s; }
-.toast.up { opacity: 1; transform: translate(-50%, 0); }
-
-/* ---- On the picture: where Instagram's own things stand, in dots. Pink where they stand on something. ---- */
-.marks { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
-.marks i { --c: var(--sky); position: absolute; border: 2.5px solid var(--c); background: conic-gradient(var(--c) 25%, transparent 0 50%, var(--c) 0 75%, transparent 0) 0 0 / 9px 9px; }
-.marks i.bad { --c: var(--pink); }
-.marks i.side { border-width: 0 2.5px 0 0; }
-.marks i.side.r { border-width: 0 0 0 2.5px; }
 
 /* ---- Full: only the post, on this very screen ---- */
 body.full .top, body.full .screens, body.full .strip-of, body.full .panel { display: none !important; }
@@ -270,4 +172,4 @@ body.full .ab { position: fixed; z-index: 9; left: 0; right: 0; bottom: 12px; wi
   .screens button { padding: 0 11px; font-size: 25px; }
   .at-line::after { left: 11px; right: 11px; }
 }
-@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+

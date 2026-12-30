@@ -1,15 +1,15 @@
 // The page: one post, or two against each other, in the device and the screen that were asked for.
 
-import { crew, icon } from './art.js';
+import { crew, icon, outline } from './art.js';
 import { bleed, blob, edgeColour, HOWS, SHAPES } from './bleed.js';
-import { cropped, judge, light } from './checks.js';
-import { DEVICES, device, outside } from './devices.js';
+import { cropped, judge, light, marks } from './checks.js';
+import { DEVICES, device } from './devices.js';
 import { safe, SCREENS } from './instagram.js';
 import { again, glide, LAST, moves, settle } from './move.js';
 import { patch } from './patch.js';
 import { seen as drawn } from './pixels.js';
 import { format, parse } from './state.js';
-import { ahead, covered, still, View } from './view.js';
+import { ahead, covered, stand, still, View } from './view.js';
 
 const $ = (id) => document.getElementById(id), root = document.documentElement;
 const P = await (root.dataset.posts === 'own' ? import('./own.js') : import('./folder.js')), { src } = P;      // where the posts come from
@@ -109,14 +109,7 @@ function show(view, d, w, how) {
     tiles: S.screen !== 'grid' ? [] : [d, ...L.designs.filter((x) => x !== d && x.post)].slice(0, 6).map((x) => { const i = shown(x, 'post'); return i?.files[0].film === false ? { src: x === d ? '' : tile(i) || i.files[0].src, ours: x === d } : null; }).filter(Boolean),
   }, how);
   const sig = `${view.sig}|${S.marks}|${d.id}|${lights.has(key(d))}`;
-  if (view.marked !== sig) { view.marked = sig; view.marks(S.marks && !alone() ? marks(view.layer.over, d) : ''); }
-}
-
-/** The marks, over the picture, in shares of it. */
-function marks(over, d) {
-  const p = lights.get(key(d)), bad = p ? judge(p, over) : [], cut = S.screen === 'home' && p ? cropped(p).cut * 100 : 0;
-  return over.map((o) => `<i class="${bad.some((b) => b.name === o.name) ? 'bad' : ''}" style="left:${o.x * 100}%;top:${o.y * 100}%;width:${o.w * 100}%;height:${o.h * 100}%"></i>`).join('')
-    + (cut ? `<i class="side" style="left:0;top:0;bottom:0;width:${cut}%"></i><i class="side r" style="right:0;top:0;bottom:0;width:${cut}%"></i>` : '');
+  if (view.marked !== sig) { view.marked = sig; view.marks(S.marks && !alone() ? marks(view.layer.over, lights.get(key(d)), S.screen === 'home') : ''); }
 }
 
 /** Brings the page to what the state says. how: { way: [x, y], the side the next picture's pixels come from; ship: the ship shoots them; now: no movement for a bleed under a thumb }. */
@@ -161,31 +154,14 @@ function draw(how = {}) {
 function fit(both = apart, plain = false) {
   const st = $('stage'), sheet = innerWidth < 900 && !full && $('panel').classList.contains('up') ? st.getBoundingClientRect().bottom - (innerHeight - $('panel').offsetHeight - 24) : 0, sw = st.clientWidth, sh = st.clientHeight - Math.max(0, sheet), bare = full || S.on === 'own', small = innerWidth < 900;
   if (!one.dev) return;
-  const out = outside(one.dev, one.framed), px = bare ? 0 : small ? 14 : 50, py = bare ? 0 : small ? 8 : 18, W = sw - px * 2, H = sh - py * 2, gap = small ? 12 : 56, most = small ? 1.4 : 1.15;
-  const middle = (v, o, k) => v.place(v.dev, v.framed, k, Math.round((sw - o.w * k) / 2), Math.round((sh - o.h * k) / 2), plain);
-  if (!both) {
-    const k = Math.min(W / out.w, H / out.h, most);
-    middle(one, out, k);
-    if (two.root.hidden || !two.dev) return;
-    // it goes back to where it came from, and isn't there any more
-    [two.dev, two.framed] = [one.dev, one.framed];
-    middle(two, out, k);
-    clearTimeout(two.leaving);
-    two.leaving = setTimeout(() => { if (!apart) two.root.hidden = true; }, moves() && !plain ? 560 : 0);
-    return;
-  }
+  const px = bare ? 0 : small ? 14 : 50, py = bare ? 0 : small ? 8 : 18, room = { x: px, y: py, w: sw - px * 2, h: sh - py * 2 }, how = { gap: small ? 12 : 56, most: small ? 1.4 : 1.15, plain };
+  if (both) { clearTimeout(two.leaving); return stand(one.side === 'a' ? [one, two] : [two, one], room, how); }
+  stand([one], room, how);
+  if (two.root.hidden || !two.dev) return;
+  [two.dev, two.framed] = [one.dev, one.framed];                                        // it goes back to where it came from, and isn't there any more
+  stand([two], room, how);
   clearTimeout(two.leaving);
-  const a = one.side === 'a' ? one : two, b = a === one ? two : one, A = outside(a.dev, a.framed), B = outside(b.dev, b.framed);
-  const beside = Math.min((W - gap) / (A.w + B.w), H / Math.max(A.h, B.h)), over = Math.min(W / Math.max(A.w, B.w), (H - gap) / (A.h + B.h)), k = Math.min(Math.max(beside, over), most);
-  if (beside >= over) {
-    const x = (sw - (A.w + B.w) * k - gap) / 2;
-    a.place(a.dev, a.framed, k, Math.round(x), Math.round((sh - A.h * k) / 2), plain);
-    b.place(b.dev, b.framed, k, Math.round(x + A.w * k + gap), Math.round((sh - B.h * k) / 2), plain);
-  } else {
-    const y = (sh - (A.h + B.h) * k - gap) / 2;
-    a.place(a.dev, a.framed, k, Math.round((sw - A.w * k) / 2), Math.round(y), plain);
-    b.place(b.dev, b.framed, k, Math.round((sw - B.w * k) / 2), Math.round(y + A.h * k + gap), plain);
-  }
+  two.leaving = setTimeout(() => { if (!apart) two.root.hidden = true; }, moves() && !plain ? 560 : 0);
 }
 
 /** What is likely to be asked for next is fetched while nothing else goes on. */
@@ -303,7 +279,7 @@ const seg = (act, list, at) => `<div class="seg" role="group">${list.map((x) => 
 function panel() {
   const d = now(), kind = kindOf(), it = itemOf(d, kind), b = it && bleedOf(d, kind, it), film = it?.files.some((f) => f.film), f = finds.get(d?.id) ?? [], fresh = !$('inside').firstElementChild;
   const what = kind === 'post' ? 'post' : kind;
-  patch($('inside'), `<section data-is="device"><h2>Device</h2><div class="devices">${[...DEVICES].map((x) => { const k = 62 / 1240, w = x.kind === 'desktop' ? 74 : Math.max(20, x.w * k * (x.kind === 'tablet' ? 0.95 : 1.12)), h = x.kind === 'desktop' ? 48 : Math.max(28, x.h * k * (x.kind === 'tablet' ? 0.95 : 1.12)); return `<button data-act="on" data-v="${x.id}" class="${x.id === S.on ? 'on' : ''}"><span class="shape"><i style="width:${w}px;height:${h}px;${x.fold === 'v' ? 'background-image:linear-gradient(90deg,transparent calc(50% - .75px),currentColor calc(50% - .75px) calc(50% + .75px),transparent calc(50% + .75px))' : x.fold ? 'background-image:linear-gradient(transparent calc(50% - .75px),currentColor calc(50% - .75px) calc(50% + .75px),transparent calc(50% + .75px))' : ''}"></i></span><span>${x.name}</span></button>`; }).join('')}</div>
+  patch($('inside'), `<section data-is="device"><h2>Device</h2><div class="devices">${DEVICES.map((x) => `<button data-act="on" data-v="${x.id}" class="${x.id === S.on ? 'on' : ''}">${outline(x)}<span>${x.name}</span></button>`).join('')}</div>
   ${row('frame', 'The device around it', 'Off: only its screen', S.frame)}${row('chrome', 'Instagram’s screen', 'Off: only the picture, where it stands', S.chrome)}
   <div class="opt"><span>Instagram in${dusk ? '<small>Something on this device darkens pages. Turn it off for this page to see Light as it is.</small>' : ''}</span>${seg('dark', [{ id: 'light', name: 'Light' }, { id: 'dark', name: 'Dark' }], dark() ? 'dark' : 'light')}</div>
   ${row('marks', 'What gets covered', 'Marks where Instagram’s buttons and words stand on the picture', S.marks)}</section>

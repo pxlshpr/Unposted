@@ -75,4 +75,11 @@ export function cropped(p) {
   return { cut, side: hit[0] && hit[1] ? 'both' : hit[0] ? 'left' : hit[1] ? 'right' : '' };
 }
 
+/** The marks over a picture, as markup: `over` from covered(), `p` its light when it is known. In the feed also what the profile's grid will cut off. */
+export function marks(over, p, grid = false) {
+  const bad = new Set(p ? judge(p, over).map((b) => b.name) : []), cut = grid && p ? cropped(p).cut * 100 : 0;
+  return over.map((o) => `<i class="${bad.has(o.name) ? 'bad' : ''}" style="left:${o.x * 100}%;top:${o.y * 100}%;width:${o.w * 100}%;height:${o.h * 100}%"></i>`).join('')
+    + (cut ? `<i class="side" style="left:0;top:0;bottom:0;width:${cut}%"></i><i class="side r" style="right:0;top:0;bottom:0;width:${cut}%"></i>` : '');
+}
+
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);

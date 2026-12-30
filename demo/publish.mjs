@@ -42,7 +42,7 @@ const styles = (files, name) => {
   const css = pack(join(parts, `${name}.all.css`));
   return put(`${name}-${mark(css)}.css`, css);
 };
-const js = script('app.js', 'tool'), css = styles(['app.css', 'instagram.css', 'devices.css'], 'tool');
+const js = script('app.js', 'tool'), css = styles(['look.css', 'app.css', 'instagram.css', 'devices.css'], 'tool');
 
 /* ---- The page ---- */
 const SAY = { title: 'Unposted: see it before you post it', words: 'Your picture or film in Instagram’s own screens, on every device, one against the other. It stays in your browser.' };
@@ -51,7 +51,7 @@ let html = text(join(web, 'index.html'));
 html = swap(html, '<html lang="en">', '<html lang="en" data-posts="own">');
 html = swap(html, '<title>Unposted</title>', `<title>${SAY.title}</title>\n${head('', SAY)}`);
 if (!hidden) html = swap(html, '<meta name="robots" content="noindex">\n', '');
-html = swap(html, '<link rel="stylesheet" href="app.css">\n<link rel="stylesheet" href="instagram.css">\n<link rel="stylesheet" href="devices.css">', `<link rel="stylesheet" href="${css}">`);
+html = swap(html, '<link rel="stylesheet" href="look.css">\n<link rel="stylesheet" href="app.css">\n<link rel="stylesheet" href="instagram.css">\n<link rel="stylesheet" href="devices.css">', `<link rel="stylesheet" href="${css}">`);
 html = swap(html, 'src="app.js"', `src="${js}"`);
 put('index.html', html);
 for (const f of readdirSync(join(web, 'fonts'))) put(`fonts/${f}`, readFileSync(join(web, 'fonts', f)));

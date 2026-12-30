@@ -59,7 +59,8 @@ const CHECKS = {
         await there(p);
         await p.waitForFunction(() => unposted.finds.size >= unposted.list.designs.length);                 // the line that says what gets covered has come, and the stage has its size
         await p.waitForFunction(() => (window.__still = unposted.views.some((v) => v.body.going) ? 0 : (window.__still ?? 0) + 1) > 3);
-        const got = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth, inner: innerWidth, bad: __bad, on: lies() }));
+        const got = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth, inner: innerWidth, bad: __bad, on: lies(), empty: unposted.views.filter((v) => !v.root.hidden).some((v) => { const c = v.m.querySelector('canvas'); return c && !c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data[3]; }) }));
+        assert.ok(!got.empty, `${JSON.stringify(j)}: nothing in the picture's place`);
         assert.deepEqual(got.bad, [], JSON.stringify(j));
         assert.ok(got.wide <= got.inner, `${JSON.stringify(j)}: ${got.wide} in a window of ${got.inner}`);
         for (const v of got.on) assert.ok(v.x >= -1 && v.y >= -1 && v.r <= v.W + 1 && v.b <= v.H + 1 && v.k > 0.1, `${JSON.stringify(j)}: off the stage ${JSON.stringify(v)}`);
