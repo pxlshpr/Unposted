@@ -1,18 +1,19 @@
 // The page: one post, or two against each other, in the device and the screen that were asked for.
 
 import { crew, icon } from './art.js';
-import { bleed, blob, HOWS, SHAPES } from './bleed.js';
+import { bleed, blob, edgeColour, HOWS, SHAPES } from './bleed.js';
 import { cropped, judge, light } from './checks.js';
 import { DEVICES, device, outside } from './devices.js';
 import { safe, SCREENS } from './instagram.js';
-import { glide, LAST, moves, settle } from './move.js';
+import { again, glide, LAST, moves, settle } from './move.js';
 import { patch } from './patch.js';
+import { seen as drawn } from './pixels.js';
 import { format, parse } from './state.js';
 import { ahead, covered, still, View } from './view.js';
 
 const $ = (id) => document.getElementById(id), root = document.documentElement;
 const P = await (root.dataset.posts === 'own' ? import('./own.js') : import('./folder.js')), { src } = P;      // where the posts come from
-for (const [id, name] of [['compare', 'compare'], ['open', 'settings'], ['shut', 'close'], ['full', 'full'], ['star', 'star'], ['back', 'close']]) $(id).innerHTML = icon(name);
+for (const [id, name] of [['compare', 'compare'], ['open', 'settings'], ['shut', 'close'], ['full', 'full'], ['star', 'star'], ['back', 'close'], ['put', 'close']]) $(id).innerHTML = icon(name);
 $('brand').innerHTML = `${crew('#38BDF8')}<b>Unposted</b>`;
 
 let L = { designs: [], pairs: [], account: {}, counts: {} }, S = parse(location.hash), dusk = false, full = false, first = true;
@@ -27,6 +28,7 @@ const key = (d, kind = kindOf()) => `${d.id}/${kind}`;
 const side = () => (S.side === 'both' ? 'a' : S.side);
 const now = () => find(S[side()]);
 const has = (kind) => L.designs.some((d) => d[kind]), can = (kind) => (kind === 'reel' ? has('reel') || has('story') : L.designs.length > 0);
+const seen = () => $('panel').classList.contains('up') || innerWidth > 1080;             // the settings: always there in a wide window, beside the stage when asked for in a middling one, a sheet on a phone
 const dark = () => S.dark ?? (dusk || matchMedia('(prefers-color-scheme: dark)').matches);
 
 function where() {
@@ -91,6 +93,9 @@ function faceOf(d, item = shown(d)) {
   return { id: files.map((f) => f.src).join('|'), files, ratio: item.w / item.h, alt: d.name, bleed: item.bleed, little: () => [...$('strip').children].find((t) => t.dataset?.id === d.id)?.querySelector('video, img') };
 }
 
+/** The words under it. */
+const words = (d) => d.caption || (L.yours ? 'Your words go here' : d.name);
+
 /* ---- Drawing ---- */
 const alone = () => !S.frame && !S.chrome && !full;                                     // nothing but the picture
 
@@ -99,7 +104,7 @@ function show(view, d, w, how) {
   view.dev = dev;
   view.framed = S.frame && !full && dev.id !== 'own' && dev.id !== 'alone';
   view.show({
-    device: dev, screen: alone() ? 'bare' : S.screen, dark: dark(), chrome: S.chrome || full, item: item && { w: item.w, h: item.h, files: item.files.map(() => 0) }, account: L.account, caption: d.caption || d.name, counts: { ...L.counts, ...d.counts },
+    device: dev, screen: alone() ? 'bare' : S.screen, dark: dark(), chrome: S.chrome || full, item: item && { w: item.w, h: item.h, files: item.files.map(() => 0) }, account: L.account, caption: words(d), counts: { ...L.counts, ...d.counts },
     ago: L.ago, sticker: d.sticker, time: '9:41', face: faceOf(d, item),
     tiles: S.screen !== 'grid' ? [] : [d, ...L.designs.filter((x) => x !== d && x.post)].slice(0, 6).map((x) => { const i = shown(x, 'post'); return i?.files[0].film === false ? { src: x === d ? '' : tile(i) || i.files[0].src, ours: x === d } : null; }).filter(Boolean),
   }, how);
@@ -225,7 +230,7 @@ function bars() {
   document.body.classList.toggle('sees', !!f.length);
   $('chip').hidden = !f.length;
   $('note').hidden = !!f.length && innerWidth < 900;
-  $('chip').textContent = f.length === 1 ? 'One thing gets covered' : `${f.length} things to look at`;
+  $('chip').textContent = f.length === 1 ? 'One thing to look at' : `${f.length} things to look at`;
 }
 
 /* The row's little pictures, made once and one after the other: a phone needn't hold a dozen full ones for them. */
@@ -255,7 +260,7 @@ function strip() {
   if (sig !== rowSig) {
     rowSig = sig;
     for (const e of row.querySelectorAll('.shot')) { was.set(e.parentElement.dataset.id, e.offsetWidth); window.gsap?.killTweensOf(e); e.style.width = ''; }
-    patch(row, (P.own ? `<button class="thumb add" data-is="+" data-act="add"><span class="shot">${icon('plus')}<b>Yours</b></span><span class="label">Put in your own<small>Or drop them anywhere here</small></span></button>` : '') + L.designs.map((d) => {
+    patch(row, (P.own ? `<button class="thumb mine" data-is="+" data-act="add"><span class="shot">${icon('plus')}<b>Yours</b></span><span class="label">Put in your own<small>Or drop them anywhere here</small></span></button>` : '') + L.designs.map((d) => {
       const i = shown(d, kind), f = i?.files[0], id = f && !f.film ? `${f.src}|${i.bleed ? JSON.stringify(i.bleed) : ''}` : '', now = id && (tile(i) || shows.get(d.id));
       if (now) shows.set(d.id, now);
       const pic = !i ? '' : f.film ? `<video data-is="${safe(f.src)}" src="${safe(f.src.endsWith('/') ? f.src + 'plain.mp4' : f.src)}#t=0.5" muted playsinline preload="metadata"></video>` : `<img data-of="${safe(id)}" ${now ? `src="${now}"` : ''} alt="">`;
@@ -273,6 +278,7 @@ function strip() {
     if (tag) t.querySelector('.tag').textContent = id === S.a ? 'A' : 'B';
     t.querySelector('.star').hidden = !S.picks.includes(id);
   }
+  for (const e of row.querySelectorAll('.shot')) e.style.width = '';                    // some may still be growing: the mark goes to where the chosen one will be
   glide(row, 'at-ring');
   glide(row, 'at-ring', 'strip2', '.on2');
   ship = glide(row, 'at-ship', 'ship', '.flown', { html: '<img src="ship.svg" alt="" draggable="false">', draw: (e, a, v) => e.style.setProperty('--tilt', `${Math.max(-26, Math.min(26, ((innerWidth < 900 ? v.x : v.y) || 0) * 0.016)).toFixed(1)}deg`) });
@@ -301,6 +307,8 @@ function panel() {
   ${row('frame', 'The device around it', 'Off: only its screen', S.frame)}${row('chrome', 'Instagram’s screen', 'Off: only the picture, where it stands', S.chrome)}
   <div class="opt"><span>Instagram in${dusk ? '<small>Something on this device darkens pages. Turn it off for this page to see Light as it is.</small>' : ''}</span>${seg('dark', [{ id: 'light', name: 'Light' }, { id: 'dark', name: 'Dark' }], dark() ? 'dark' : 'light')}</div>
   ${row('marks', 'What gets covered', 'Marks where Instagram’s buttons and words stand on the picture', S.marks)}</section>
+  <section data-is="snap"><h2>As a picture <span>${S.b && S.side === 'both' ? 'Both of them' : 'The view'}, as a PNG</span></h2>
+  <div class="two">${seg('ground', GROUNDS, ground)}</div><button class="go" data-act="snap">${icon('save')}Save this view</button></section>
   ${P.own ? yours(d) : ''}
   ${f.length ? `<section data-is="finds"><h2>To look at in “${safe(d.name)}”</h2><ul class="finds">${f.map((x, i) => `<li><button data-act="find" data-v="${i}"><span>${safe(x.says)}<small>${safe(x.at)}</small></span></button></li>`).join('')}</ul></section>` : ''}
   ${it && !film ? `<section data-is="bleed"><h2>Bleed <span>${safe(d.name)}, ${what}</span></h2><p class="quiet">Carries the picture’s own edge outward, so what is in it sits further in.</p>
@@ -317,14 +325,18 @@ function panel() {
   if (on && (fresh || on.offsetLeft < rail.scrollLeft || on.offsetLeft + on.offsetWidth > rail.scrollLeft + rail.clientWidth)) rail.scrollTo({ left: on.offsetLeft - rail.clientWidth / 2 + 43, behavior: fresh || !moves() ? 'auto' : 'smooth' });
 }
 
+// What lies behind the device in a picture of it.
+const GROUNDS = [{ id: 'clear', name: 'Clear' }, { id: 'white', name: 'White' }, { id: 'black', name: 'Black' }, { id: 'own', name: 'Match', says: 'The colour at the picture’s edge' }];
+let ground = 'clear';
+
 /** On a website: what somebody puts in themselves, and what is said about it. */
 function yours(d) {
   if (!L.yours) return `<section data-is="yours"><h2>Put in your own</h2><p class="quiet">This is a made-up bakery. What you put in stays in this browser: nothing is sent anywhere.</p><button class="go" data-act="add">${icon('plus')}Choose pictures or films</button></section>`;
   const posts = L.designs.filter((x) => x.post && !x.post.files[0].film), one = posts.length === 1 && posts[0].id === 'swipe', a = L.account;
   return `<section data-is="yours"><h2>Yours <span>Stays in this browser</span></h2>
   <label class="field"><span>What you call it</span><input data-said="name" maxlength="60" value="${safe(d.name)}" dir="auto"></label>
-  <label class="field"><span>The words under it</span><textarea data-said="caption" rows="2" dir="auto">${safe(d.caption ?? '')}</textarea></label>
-  <div class="field who"><button data-act="face" aria-label="Your picture">${a.picture ? `<img src="${safe(a.picture)}" alt="">` : crew('#38BDF8')}</button><label><span>Your name there</span><input data-said="account" maxlength="30" value="${safe(a.name)}" autocapitalize="none" autocorrect="off" spellcheck="false"></label></div>
+  <label class="field"><span>The words under it</span><textarea data-said="caption" rows="2" placeholder="Your words go here" dir="auto">${safe(d.caption ?? '')}</textarea></label>
+  <div class="field myself"><button data-act="face" aria-label="Your picture">${a.picture ? `<img src="${safe(a.picture)}" alt="">` : crew('#38BDF8')}</button><label><span>Your name there</span><input data-said="account" maxlength="30" value="${safe(a.name)}" autocapitalize="none" autocorrect="off" spellcheck="false"></label></div>
   ${posts.length > 1 || one ? row('swipe', 'One post to swipe through', 'All of these pictures in one', one) : ''}
   <button class="go" data-act="add">${icon('plus')}Put in more</button>
   <div class="two"><button class="go second" data-act="remove">Take this out</button><button class="go second" data-act="clear">Take all out</button></div></section>`;
@@ -338,6 +350,8 @@ function up(on) {
   if (on) panel();
   fit();
 }
+/** On a phone the sheet goes once something has been asked for that is to be looked at. */
+const tuck = () => { if (innerWidth < 900 && $('panel').classList.contains('up')) up(false); };
 
 /* ---- What gets covered, looked at for every post while nothing else goes on ---- */
 const WHERE = [['post', 'iphone', 'Opened from a link'], ['post', 'iphone-small', 'Opened from a link, on a small iPhone'], ['story', 'iphone', 'As a story'], ['story', 'iphone-small', 'As a story, on a small iPhone'], ['reel', 'iphone', 'As a reel']];
@@ -356,7 +370,7 @@ async function inspect() {
       if (!i || turn !== looking) continue;
       const b = S.bleed[key(d, kind)], p = light(b && (b.room || b.to) ? bleed(i, b, 720) : i);
       lights.set(key(d, kind), p);
-      const lies = still(el, { device: device(id), screen, dark: false, chrome: true, item: { w: item.w, h: item.h, files: [0] }, account: L.account, caption: d.caption || d.name, counts: { ...L.counts, ...d.counts }, ago: L.ago, tiles: [], sticker: d.sticker });
+      const lies = still(el, { device: device(id), screen, dark: false, chrome: true, item: { w: item.w, h: item.h, files: [0] }, account: L.account, caption: words(d), counts: { ...L.counts, ...d.counts }, ago: L.ago, tiles: [], sticker: d.sticker });
       for (const j of judge(p, covered(lies))) if (!out.some((o) => o.screen === screen && o.name === j.name)) out.push({ ...j, screen, on: id, at });
     }
     const p = lights.get(key(d, 'post')), c = p && cropped(p);
@@ -366,7 +380,7 @@ async function inspect() {
     await new Promise((r) => setTimeout(r, 0));
   }
   box.remove();
-  if (turn === looking) { bars(); if (S.marks) { one.marked = two.marked = ''; draw(); } if ($('panel').classList.contains('up') || innerWidth >= 900) panel(); }
+  if (turn === looking) { bars(); if (S.marks) { one.marked = two.marked = ''; draw(); } if (seen()) panel(); }
 }
 
 /* ---- Doing things ---- */
@@ -375,7 +389,7 @@ function set(patch, again = true, how = {}) {
   Object.assign(S, patch);
   const now = S[side()], at = (id) => L.designs.findIndex((d) => d.id === id);
   draw({ way: patch.screen ? [0, 1] : [at(now) >= at(was) ? 1 : -1, 0], ...how });
-  if (again && ($('panel').classList.contains('up') || innerWidth >= 900)) panel();
+  if (again && seen()) panel();
 }
 function choose(id, how) {
   if (!S.b) return set({ a: id }, true, how);
@@ -401,14 +415,41 @@ function bleedBy(patch, how) {
   bleeding = setTimeout(inspect, 700);
 }
 async function save() {
-  const d = now(), kind = kindOf(), it = itemOf(d), b = bleedOf(d, kind, it);
-  for (const [i, f] of it.files.entries()) {
-    const c = bleed(await picture(f), b), a = document.createElement('a'), n = it.files.length > 1 ? `-${i + 1}` : '';
-    a.href = URL.createObjectURL(await blob(c));
-    a.download = `${d.id}-${kind}${n}${b.room ? `-bleed${b.room}` : ''}.png`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  }
+  const d = now(), kind = kindOf(), it = itemOf(d), b = bleedOf(d, kind, it), all = [];
+  for (const [i, f] of it.files.entries()) all.push(new File([await blob(bleed(await picture(f), b))], `${d.id}-${kind}${it.files.length > 1 ? `-${i + 1}` : ''}${b.room ? `-bleed${b.room}` : ''}.png`, { type: 'image/png' }));
+  give(all);
+}
+/** What stands on the stage, as a picture. */
+let shooting = false;
+async function shoot() {
+  if (shooting) return;
+  shooting = true;
+  try {
+    const { snap } = await import('./snap.js'), views = [one, two].filter((v) => !v.root.hidden), pic = drawn(views[0].m.firstElementChild), own = ground === 'own' && pic ? edgeColour(pic, pic.videoWidth || pic.naturalWidth || pic.width, pic.videoHeight || pic.naturalHeight || pic.height) : null;
+    const c = await snap(views, { ground: own ? `rgb(${own})` : { white: '#fff', black: '#000' }[ground] ?? '' });
+    give([new File([await blob(c)], `${[now(), S.side === 'both' && find(S.b)].filter(Boolean).map((d) => d.id).join('-')}-${S.screen}-${where().id}.png`, { type: 'image/png' })], c.at);
+  } catch (e) { say(e.message); }
+  shooting = false;
+}
+/** Files are handed over: into the downloads, or on a phone held up to be looked at first, and then to wherever the phone can send them. from: where on the page the picture comes from. */
+let gives = [];
+function give(files, from) {
+  if (!matchMedia('(pointer: coarse)').matches) { files.forEach(down); return say(files.length > 1 ? `${files.length} pictures are in your downloads` : `Saved as ${files[0].name}`); }
+  gives = files;
+  const box = $('made'), can = !!navigator.canShare?.({ files });
+  $('pics').innerHTML = files.map((f) => `<img src="${URL.createObjectURL(f)}" alt="${safe(f.name)}">`).join('');
+  $('send').textContent = can ? 'Share or save it' : 'Download it';
+  $('hint').textContent = can ? '' : 'Or press and hold the picture';
+  box.showModal();
+  const i = $('pics').firstElementChild;
+  if (from && moves()) i.decode().then(() => { const r = i.getBoundingClientRect(); gsap.fromTo(i, { x: from.x + from.w / 2 - r.left - r.width / 2, y: from.y + from.h / 2 - r.top - r.height / 2, scale: from.w / r.width }, { x: 0, y: 0, scale: 1, duration: LAST, ease: settle, clearProps: 'transform' }); }, () => {});
+}
+function down(f) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(f);
+  a.download = f.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 async function copy(text, done) {
   try { await navigator.clipboard.writeText(text); } catch {
@@ -436,12 +477,13 @@ function pick() {
 async function take(files) {
   if (!files.length) return;
   hush();
-  const { added, bad } = await P.add(files);
-  if (bad.length) say(`${bad[0]} can’t be shown in this browser`);
+  const { added, bad, brief } = await P.add(files);
+  if (brief.length) say(`${brief.length > 1 ? `${brief.length} of them are` : `${brief[0]} is`} too large to keep: gone when this page is closed`);
+  if (bad.length) say(`${bad.length > 1 ? `${bad.length} of them` : bad[0]} can’t be shown in this browser`);
   if (!added.length) return;
   await load();
   const d = find(added[0]);
-  up(false);
+  tuck();
   set({ a: d.id, b: '', side: 'a', marks: false, screen: d.post ? (kindOf() === 'post' ? S.screen : 'home') : d.reel?.files[0].film ? 'reel' : 'story' }, true, { ship: true });
 }
 /** Asks the browser for files; it calls back with what was chosen. */
@@ -466,9 +508,9 @@ function whole(on) { full = on; if (on) up(false); draw(); }
 
 const ACT = {
   on: (v) => set({ on: v }), frame: () => set({ frame: !S.frame }), chrome: () => set({ chrome: !S.chrome }), dark: (v) => set({ dark: v === 'dark' }), marks: () => set({ marks: !S.marks }),
-  how: (v) => { bleedBy({ how: v }); panel(); }, lean: (v) => { const [x, y] = v.split(':').map(Number); bleedBy({ x, y }); panel(); }, to: (v) => { bleedBy({ to: v }); panel(); }, save,
-  find: (v) => { const f = finds.get(now().id)[v]; up(false); set({ screen: f.screen, on: f.on, marks: true, chrome: true }); },
-  pair: (v) => { const p = L.pairs[v]; up(false); set({ a: p.a, b: p.b, side: innerWidth < 900 ? 'a' : 'both' }); },
+  how: (v) => { bleedBy({ how: v }); panel(); }, lean: (v) => { const [x, y] = v.split(':').map(Number); bleedBy({ x, y }); panel(); }, to: (v) => { bleedBy({ to: v }); panel(); }, save, ground: (v) => { ground = v; panel(); }, snap: shoot,
+  find: (v) => { const f = finds.get(now().id)[v]; tuck(); set({ screen: f.screen, on: f.on, marks: true, chrome: true }); },
+  pair: (v) => { const p = L.pairs[v]; tuck(); set({ a: p.a, b: p.b, side: innerWidth < 900 ? 'a' : 'both' }); },
   add: () => choosing('image/*,video/*', true, take), face: () => choosing('image/*', false, async ([f]) => { if (!f) return; await P.account({ picture: f }).catch(() => say('That picture can’t be shown in this browser')); await load(); }),
   swipe: async () => { const on = !L.designs.some((d) => d.id === 'swipe'); await P.swipe(on); S.b = ''; S.side = 'a'; await load(); if (on) set({ a: 'swipe' }, true, { ship: true }); else set({}); },
   remove: async () => { const d = now(), n = beside(1); if (S.b) Object.assign(S, { b: '', side: 'a' }); S.a = n.id; await P.remove(d); await load(); set({}, true, { ship: true }); },
@@ -486,7 +528,7 @@ $('screens').addEventListener('click', (e) => { const b = e.target.closest('[dat
 $('strip').addEventListener('click', (e) => {
   const b = e.target.closest('[data-id]');
   if (b) choose(b.dataset.id, { ship: true });
-  else if (e.target.closest('.add')) ACT.add();
+  else if (e.target.closest('.mine')) ACT.add();
 });
 $('ab').addEventListener('click', (e) => { const b = e.target.closest('[data-side]'); if (b) set({ side: b.dataset.side }); });
 $('chip').addEventListener('click', () => { const f = finds.get(now().id); if (f.length === 1) ACT.find(0); else up(true); });
@@ -496,6 +538,10 @@ $('open').addEventListener('click', () => up(!$('panel').classList.contains('up'
 $('shut').addEventListener('click', () => up(false));
 $('full').addEventListener('click', () => whole(true));
 $('back').addEventListener('click', () => whole(false));
+$('put').addEventListener('click', () => $('made').close());
+$('made').addEventListener('click', (e) => { if (e.target === $('made')) $('made').close(); });
+$('made').addEventListener('close', () => { for (const i of $('pics').children) URL.revokeObjectURL(i.src); $('pics').replaceChildren(); });
+$('send').addEventListener('click', () => (navigator.canShare?.({ files: gives }) ? navigator.share({ files: gives }).then(() => $('made').close(), () => {}) : gives.forEach(down)));
 
 // The settings on a phone: pushed down by their head, they go.
 let grip = null;
@@ -546,7 +592,7 @@ const away = (e) => {
 let gone = 0;                                                                          // when a push ended: the click that follows it isn't a tap
 stage.addEventListener('pointerup', away);
 stage.addEventListener('pointercancel', away);
-stage.addEventListener('click', (e) => { if (e.timeStamp - gone > 80 && S.b && S.side !== 'both') flip(); else if (document.body.classList.contains('sheet') && !e.target.closest('.slot')) up(false); });
+stage.addEventListener('click', (e) => { if (e.timeStamp - gone > 80 && S.b && S.side !== 'both') flip(); else if (!e.target.closest('.slot')) tuck(); });
 
 // On a website: what is dropped or pasted anywhere goes in, a folder too.
 if (P.own) {
@@ -562,8 +608,10 @@ if (P.own) {
   addEventListener('drop', async (e) => {
     e.preventDefault();
     document.body.classList.remove('drop');
-    const es = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter(Boolean), one = es.length === 1 && es[0].isDirectory, files = es.length ? (await Promise.all(es.map((x) => walk(x)))).flat() : [...e.dataTransfer.files];
-    if (one) for (const f of files) f.path = f.path.slice(es[0].name.length + 1);          // the folder itself is the top, as on a computer
+    const plain = [...e.dataTransfer.files], es = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+    if (!es.some((x) => x.isDirectory)) return take(plain);
+    const files = (await Promise.all(es.map((x) => walk(x)))).flat();
+    if (es.length === 1) for (const f of files) f.path = f.path.slice(es[0].name.length + 1);   // the folder itself is the top, as on a computer
     take(files);
   });
   addEventListener('paste', (e) => { if (e.clipboardData?.files.length) take([...e.clipboardData.files]); });
@@ -589,8 +637,14 @@ addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 addEventListener('hashchange', () => { S = parse(location.hash); if (!find(S.a)) S.a = L.designs[0]?.id ?? ''; if (S.b && !find(S.b)) S.b = ''; draw(); panel(); });
-let size = '';
-new ResizeObserver(() => { const s = `${innerWidth}x${innerHeight}`, turned = size !== s; size = s; if (full || S.on === 'own') draw(); else fit(apart, turned); }).observe(stage);
+let size = '', wide = 0;
+new ResizeObserver(() => {
+  const s = `${innerWidth}x${innerHeight}`, turned = size !== s;
+  size = s;
+  if (full || S.on === 'own') draw(); else fit(apart, turned);
+  if (wide !== stage.clientWidth) again();
+  wide = stage.clientWidth;
+}).observe(stage);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { draw(); panel(); });
 
 // Some browsers carry an extension that darkens every page. Then the tool goes dark by itself, and says that Light can't be shown.

@@ -1,7 +1,7 @@
 // What belongs together: pictures and films told apart by their shape, and put into designs by their names and folders. The same rules for a folder
 // on a computer and for what somebody puts into the page in their browser.
 
-const KIND = /(^|[-_ .])(post|feed|square|carousel|story|stories|reel|reels)(?=$|[-_ .\d])/i;
+const KIND = /(^|[-_ .])(post|feed|square|carousel|story|stories|reel|reels)(?=$|[-_ .\d])/gi;
 const VERSION = /[-_ .]v(\d+)$/i;
 const NOT_A_POST = /^(avatar|profile|icon|logo|favicon|cover|thumb)([-_ .]|$)/i;
 
@@ -31,8 +31,8 @@ export function sort(files, whole = 'post') {
     if (NOT_A_POST.test(stem)) continue;
     const v = Number(stem.match(VERSION)?.[1] ?? 0);
     stem = stem.replace(VERSION, '');
-    const said = stem.match(KIND)?.[2]?.toLowerCase();
-    const rest = stem.replace(KIND, '$1').replace(/[-_ .]*\d{1,2}$/, (n) => (!home && !said ? n : '')).replace(/^[-_ .]+|[-_ .]+$/g, '').replace(/[-_ .]{2,}/g, '-');
+    const word = [...stem.matchAll(KIND)].at(-1), said = word?.[2].toLowerCase();         // the last of them says it: "square-story" is a story
+    const rest = (word ? stem.slice(0, word.index) + word[1] + stem.slice(word.index + word[0].length) : stem).replace(/[-_ .]*\d{1,2}$/, (n) => (!home && !said ? n : '')).replace(/^[-_ .]+|[-_ .]+$/g, '').replace(/[-_ .]{2,}/g, '-');
     const id = home ? slug(home) : slug(rest || whole);
     if (!groups.has(id)) groups.set(id, { name: title(home ? last(home) : rest || whole), dir: home, files: [] });
     if (!f.w || f.w < 200) continue;

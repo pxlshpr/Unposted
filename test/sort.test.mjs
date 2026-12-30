@@ -43,6 +43,10 @@ test('a file with nothing but its kind for a name is called as its folder is', (
   assert.deepEqual(said([f('post.png'), f('story.png', STORY)], 'Low tide'), [['low-tide', 'Low tide', 'post.png', 'story.png', '']]);
 });
 
+test('of several kinds in a name the last one counts', () => {
+  assert.deepEqual(said([f('feed-loaf-story.png', STORY), f('feed-loaf-post.png')]), [['feed-loaf', 'Feed loaf', 'feed-loaf-post.png', 'feed-loaf-story.png', '']]);
+});
+
 test('an address can be made of any name', () => {
   assert.equal(slug('Crème brûlée, №2!'), 'creme-brulee-no2');
   assert.equal(slug('خبز البحر'), 'خبز-البحر');

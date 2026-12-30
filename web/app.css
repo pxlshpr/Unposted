@@ -29,7 +29,7 @@ body { color: var(--ink); font: 400 15px/20px 'Space Grotesk', system-ui, sans-s
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; border-radius: 6px; }
 [hidden] { display: none !important; }
-.names b, .ab button i, .screens button, .panel h2, .panel > header b, .go, .empty b, .thumb .label, .thumb .tag, .brand b, .slide output { font-family: Handjet, sans-serif; font-weight: 620; font-variation-settings: 'ELSH' 2; letter-spacing: -.005em; }
+.names b, .ab button i, .screens button, .panel h2, .panel > header b, .made header b, .go, .empty b, .thumb .label, .thumb .tag, .brand b, .slide output { font-family: Handjet, sans-serif; font-weight: 620; font-variation-settings: 'ELSH' 2; letter-spacing: -.005em; }
 
 /* ---- Over it ---- */
 .top, .ab, .screens, .strip-of { z-index: 3; }
@@ -171,21 +171,34 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .field { display: block; margin: 0 0 12px; }
 .field span { display: block; margin-bottom: 5px; font-weight: 500; }
 .field input, .field textarea { display: block; width: 100%; padding: 11px 13px; border: 2px solid var(--line); border-radius: 12px; background: var(--ground); color: var(--ink); font: 400 16px/22px 'Space Grotesk', system-ui, sans-serif; resize: none; -webkit-appearance: none; appearance: none; -webkit-user-select: text; user-select: text; }
+.field ::placeholder { color: var(--soft); opacity: 1; }
 .field :focus-visible { outline-offset: 0; border-radius: 12px; }
-.who { display: flex; align-items: flex-end; gap: 12px; }
-.who label { flex: 1; min-width: 0; }
-.who button { flex: none; width: 48px; height: 48px; }
-.who button img, .who button .crew { display: block; width: 48px; height: 48px; border-radius: 12px; object-fit: cover; }
+.myself { display: flex; align-items: flex-end; gap: 12px; }
+.myself label { flex: 1; min-width: 0; }
+.myself button { flex: none; width: 48px; height: 48px; }
+.myself button img, .myself button .crew { display: block; width: 48px; height: 48px; border-radius: 12px; object-fit: cover; }
 .two > .go { flex: 1; margin: 0; font-size: 21px; padding: 6px 10px; }
-.thumb.add .shot { width: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; background: var(--ink); color: var(--ground); }
-.thumb.add .shot b { font: 620 19px/1 Handjet, sans-serif; font-variation-settings: 'ELSH' 2; }
-.thumb.add svg { width: 20px; height: 20px; color: var(--sky); }
+.thumb.mine .shot { width: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; background: var(--ink); color: var(--ground); }
+.thumb.mine .shot b { font: 620 19px/1 Handjet, sans-serif; font-variation-settings: 'ELSH' 2; }
+.thumb.mine svg { width: 20px; height: 20px; color: var(--sky); }
 /* The figure's own words */
 .says { position: fixed; z-index: 30; left: 12px; top: calc(62px + var(--top)); width: min(306px, calc(100vw - 24px)); padding: 15px 16px 14px; border-radius: 16px; background: var(--ink); color: var(--ground); transform-origin: 22px 0; }
 .says::before { content: ""; position: absolute; left: 14px; top: -8px; width: 16px; height: 8px; background: var(--ink); clip-path: polygon(0 100%, 0 50%, 25% 50%, 25% 0, 75% 0, 75% 50%, 100% 50%, 100% 100%); }
 .says p { margin: 0 0 12px; font-size: 16px; line-height: 1.35; }
 .says .go { margin: 0; background: var(--sky); color: var(--night); }
 body.drop::after { content: "Let go, and it’s in. It stays in your browser."; position: fixed; inset: 12px; z-index: 50; display: grid; place-items: center; padding: 30px; text-align: center; border-radius: 22px; background: var(--ink); color: var(--ground); font: 620 clamp(34px, 5vw, 60px)/1 Handjet, sans-serif; font-variation-settings: 'ELSH' 2; opacity: .94; }
+
+/* A picture that has been made, held up on a phone before it goes anywhere */
+.made { width: min(460px, calc(100vw - 24px)); max-width: none; max-height: none; margin: auto; padding: 0 16px 16px; border: 0; border-radius: 22px; background: var(--panel); color: var(--ink); overflow: visible; }
+.made::backdrop { background: rgba(31, 18, 53, .72); }
+.made header { display: flex; align-items: center; justify-content: space-between; margin-right: -8px; padding: 10px 0 4px; }
+.made header b { font-size: 31px; line-height: 1; }
+#pics { display: flex; gap: 10px; overflow: visible; justify-content: safe center; }
+#pics:has(img + img) { overflow: auto hidden; }
+#pics img { display: block; min-width: 0; max-width: 100%; max-height: calc(100dvh - 230px); object-fit: contain; border-radius: 10px; background: repeating-conic-gradient(var(--well) 0 25%, transparent 0 50%) 0 0 / 12px 12px; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+#pics img + img, #pics:has(img + img) img { max-width: 78%; flex: none; }
+.made p { margin: 10px 0 0; text-align: center; color: var(--soft); }
+.made p:empty { display: none; }
 
 .toast { position: fixed; z-index: 40; left: 50%; bottom: calc(158px + var(--foot-room)); transform: translate(-50%, 16px); opacity: 0; pointer-events: none; width: max-content; max-width: calc(100vw - 40px); padding: 12px 16px; border-radius: 12px; background: var(--ink); color: var(--ground); font-weight: 500; text-align: center; transition: opacity .2s, transform .25s; }
 .toast.up { opacity: 1; transform: translate(-50%, 0); }
@@ -227,8 +240,8 @@ body.full .ab { position: fixed; z-index: 9; left: 0; right: 0; bottom: 12px; wi
   .at-ship img { left: auto; right: 8px; top: 50%; margin: -16px 0 0; transform: rotate(90deg); transform-origin: 50% 50%; }
   .thumb .label { display: block; min-width: 0; font-size: 23px; line-height: 21px; }
   .thumb .label small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 4px; font: 400 13px/16px 'Space Grotesk', system-ui, sans-serif; letter-spacing: 0; color: var(--soft); }
-  .thumb.add .shot { width: 62px; height: 62px; }
-  .thumb.add b { display: none; }
+  .thumb.mine .shot { width: 62px; height: 62px; }
+  .thumb.mine b { display: none; }
   .thumb .tag { left: 4px; bottom: 4px; }
   .thumb .star { right: auto; left: 28px; bottom: 4px; }
   .thumb .tag, .thumb .star { box-shadow: 0 0 0 2px var(--panel); }
@@ -245,11 +258,18 @@ body.full .ab { position: fixed; z-index: 9; left: 0; right: 0; bottom: 12px; wi
   body.full { grid-template: "stage" 1fr / 1fr; }
   body.full::before, body.full::after, body.full .brand { display: none; }
 }
-@media (min-width: 900px) and (max-width: 1080px) {                                                      /* an iPhone Duo held wide: the sides give way, so the page is never wider than the window */
-  body { grid-template-columns: 232px minmax(0, 1fr) 310px; }
+@media (min-width: 900px) and (max-width: 1080px) {                                                      /* an iPhone Duo held wide: the settings come in beside the stage when asked for, and what stands on it makes room */
+  body { --in: .38s cubic-bezier(.3, .85, .25, 1); grid-template-columns: 232px minmax(0, 1fr) 0px; transition: grid-template-columns var(--in); }
+  body.sheet { grid-template-columns: 232px minmax(0, 1fr) 310px; }
   body::before { left: 231px; }
-  body::after { right: 309px; }
+  body::after { right: -37px; transition: right var(--in); }
+  body.sheet::after { right: 309px; }
   .top { padding-left: 40px; padding-right: 26px; }
+  .sheet .top { padding-right: 18px; }
+  .panel, .panel.up { width: 310px; }
+  .panel:not(.up) { visibility: hidden; transition: visibility 0s .38s; }
+  .panel.up { transition: none; }
+  #open, #shut { display: grid; }
   .screens button { padding: 0 11px; font-size: 25px; }
   .at-line::after { left: 11px; right: 11px; }
 }

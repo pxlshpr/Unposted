@@ -83,11 +83,19 @@ export function glide(box, cls, name = box.id, which = '.on', more = {}) {
     m = { el, spring: new Spring((a) => { el.style.cssText = `transform:translate3d(${a.x}px,${a.y}px,0);width:${a.w}px;height:${a.h}px`; more.draw?.(el, a, m.spring.speed); }) };
     marks.set(name, m);
   }
+  Object.assign(m, { box, which });
   if (!on || !on.offsetWidth) { m.el.remove(); m.spring.at = {}; return null; }
-  const to = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight }, there = m.el.isConnected || 'x' in m.spring.at;
+  const to = lies(on), there = m.el.isConnected || 'x' in m.spring.at;
   m.el.className = cls;
   if (m.el.parentElement !== box) box.prepend(m.el);
   if (there && moves()) { if (['x', 'y', 'w', 'h'].some((k) => to[k] !== m.spring.to?.[k])) m.spring.go(to); else m.spring.draw(m.spring.at); }
   else m.spring.set(to);
   return m;
+}
+const lies = (e) => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight });
+
+/** The rows have another width: every mark is where its button is now, at once. */
+export function again() {
+  const to = [...marks.values()].filter((m) => m.el.isConnected).map((m) => [m, m.box.querySelector(m.which)]).filter(([, on]) => on?.offsetWidth).map(([m, on]) => [m, lies(on)]);
+  for (const [m, at] of to) if (['x', 'y', 'w', 'h'].some((k) => at[k] !== m.spring.to?.[k])) m.spring.set(at);
 }
