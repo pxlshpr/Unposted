@@ -1,19 +1,18 @@
 // The page: one post, or two against each other, in the device and the screen that were asked for.
 
 import { crew, icon, outline } from './art.js';
-import { bleed, blob, edgeColour, HOWS, SHAPES } from './bleed.js';
+import { bleed, blob, HOWS, SHAPES } from './bleed.js';
 import { cropped, judge, light, marks } from './checks.js';
 import { DEVICES, device } from './devices.js';
 import { safe, SCREENS } from './instagram.js';
 import { again, glide, LAST, moves, settle } from './move.js';
 import { patch } from './patch.js';
-import { seen as drawn } from './pixels.js';
 import { Stage } from './stage.js';
 import { format, parse } from './state.js';
 import { ahead, covered, still } from './view.js';
 
 const $ = (id) => document.getElementById(id), root = document.documentElement;
-const P = await (root.dataset.posts === 'own' ? import('./own.js') : import('./folder.js')), { src } = P;      // where the posts come from
+const P = await ({ own: () => import('./own.js'), written: () => import('./written.js') }[root.dataset.posts] ?? (() => import('./folder.js')))(), { src } = P;      // where the posts come from
 for (const [id, name] of [['compare', 'compare'], ['open', 'settings'], ['shut', 'close'], ['full', 'full'], ['star', 'star'], ['back', 'close'], ['put', 'close']]) $(id).innerHTML = icon(name);
 $('brand').innerHTML = `${crew('#38BDF8')}<b>Unposted</b>`;
 
@@ -129,7 +128,7 @@ function draw(how = {}) {
     fit();
   }
   const hash = format(S);
-  if (hash !== location.hash) history.replaceState(null, '', hash || location.pathname + location.search);
+  if (hash !== location.hash) history.replaceState(null, '', location.pathname + location.search + hash);       // whole: by itself it would belong to the page's <base>
 }
 
 function fit(plain = false) {
@@ -256,7 +255,7 @@ function panel() {
   patch($('inside'), `<section data-is="device"><h2>Device</h2><div class="devices">${DEVICES.map((x) => `<button data-act="on" data-v="${x.id}" class="${x.id === S.on ? 'on' : ''}">${outline(x)}<span>${x.name}</span></button>`).join('')}</div>
   ${row('frame', 'The device around it', 'Off: only its screen', S.frame)}${row('chrome', 'Instagram’s screen', 'Off: only the picture, where it stands', S.chrome)}
   <div class="opt"><span>Instagram in${dusk ? '<small>Something on this device darkens pages. Turn it off for this page to see Light as it is.</small>' : ''}</span>${seg('dark', [{ id: 'light', name: 'Light' }, { id: 'dark', name: 'Dark' }], dark() ? 'dark' : 'light')}</div>
-  ${row('marks', 'What gets covered', 'Marks where Instagram’s buttons and words stand on the picture', S.marks)}</section>
+  ${L.checks === false ? '' : row('marks', 'What gets covered', 'Marks where Instagram’s buttons and words stand on the picture', S.marks)}</section>
   <section data-is="snap"><h2>As a picture <span>${S.b && S.side === 'both' ? 'Both of them' : 'The view'}, as a PNG</span></h2>
   <div class="two">${seg('ground', GROUNDS, ground)}</div><button class="go" data-act="snap">${icon('save')}Save this view</button></section>
   ${P.own ? yours(d) : ''}
@@ -308,6 +307,7 @@ const tuck = () => { if (innerWidth < 900 && $('panel').classList.contains('up')
 const WHERE = [['post', 'iphone', 'Opened from a link'], ['post', 'iphone-small', 'Opened from a link, on a small iPhone'], ['story', 'iphone', 'As a story'], ['story', 'iphone-small', 'As a story, on a small iPhone'], ['reel', 'iphone', 'As a reel']];
 let looking = 0;
 async function inspect() {
+  if (L.checks === false && !P.asked) return;                                           // for somebody who chooses, and doesn't make them
   const turn = ++looking, box = document.createElement('div'), el = document.createElement('div');
   box.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;contain:strict;width:1px;height:1px';
   box.append(el);
@@ -376,8 +376,7 @@ async function shoot() {
   if (shooting) return;
   shooting = true;
   try {
-    const { snap } = await import('./snap.js'), views = pair.views.filter((v) => !v.root.hidden), pic = drawn(views[0].m.firstElementChild), own = ground === 'own' && pic ? edgeColour(pic, pic.videoWidth || pic.naturalWidth || pic.width, pic.videoHeight || pic.naturalHeight || pic.height) : null;
-    const c = await snap(views, { ground: own ? `rgb(${own})` : { white: '#fff', black: '#000' }[ground] ?? '' });
+    const { behind, snap } = await import('./snap.js'), views = pair.views.filter((v) => !v.root.hidden), c = await snap(views, { ground: behind(views, ground) });
     give([new File([await blob(c)], `${[now(), S.side === 'both' && find(S.b)].filter(Boolean).map((d) => d.id).join('-')}-${S.screen}-${where().id}.png`, { type: 'image/png' })], c.at);
   } catch (e) { say(e.message); }
   shooting = false;
@@ -568,8 +567,8 @@ if (P.own) {
     take(files);
   });
   addEventListener('paste', (e) => { if (e.clipboardData?.files.length) take([...e.clipboardData.files]); });
-  addEventListener('pointerdown', (e) => { if (!e.target.closest('#says')) hush(); }, true);
 }
+addEventListener('pointerdown', (e) => { if (!e.target.closest('#says')) hush(); }, true);
 
 addEventListener('keydown', (e) => {
   if (e.target.matches('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -582,7 +581,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'f') ACT.frame();
   else if (k === 'i') ACT.chrome();
   else if (k === 'd') set({ dark: !dark() });
-  else if (k === 'm') ACT.marks();
+  else if (k === 'm' && L.checks !== false) ACT.marks();
   else if (k === 's') pick();
   else if (k === 'escape') full ? whole(false) : up(false);
   else if (screens[Number(k) - 1]) set({ screen: screens[Number(k) - 1].id });
@@ -615,7 +614,8 @@ for (const t of [60, 400, 1500, 4000]) setTimeout(probe, t);
 P.live(() => load());
 import('./flick.js').catch(() => {});
 load().then(() => {
-  if (!L.demo || innerWidth >= 900) return;
-  setTimeout(() => { if (!hushed && !$('panel').classList.contains('up')) tell('Put in your own: it stays on this device.', $('strip').querySelector('.mine')); }, 1900);
+  if (P.asked) return P.asked();
+  const says = L.demo ? 'Put in your own: it stays on this device.' : L.hello;
+  if (says && innerWidth < 900 && !$('strip').hidden) setTimeout(() => { if (!hushed && !$('panel').classList.contains('up')) tell(says, $('strip').children[L.demo ? 0 : 1]); }, 1900);
 }).catch((e) => say(e.message));
 Object.assign(window, { unposted: { get state() { return S; }, get list() { return L; }, get finds() { return finds; }, get views() { return pair.views; }, set, whole, choose, step } });

@@ -7,12 +7,13 @@
 // It needs playwright-core and its browsers (npx playwright-core install webkit chromium firefox). PLAYWRIGHT says where it is when it isn't here.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createReadStream, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { cpSync, createReadStream, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve } from '../lib/serve.mjs';
+import { write } from '../lib/write.mjs';
 
 const pw = await import(process.env.PLAYWRIGHT ?? 'playwright-core').then((m) => m.default ?? m), here = fileURLToPath(new URL('..', import.meta.url)), BAKERY = join(here, 'examples/bakery');
 const words = process.argv.slice(2), ENGINES = ['webkit', 'chromium', 'firefox'], engines = ENGINES.filter((e) => !ENGINES.some((x) => words.includes(x)) || words.includes(e)), only = words.filter((w) => !ENGINES.includes(w)).map((w) => w.replaceAll('_', ' '));
@@ -33,6 +34,11 @@ await new Promise((ok) => web.listen(0, '127.0.0.1', ok));
 const SITE = `http://127.0.0.1:${web.address().port}/unposted/`, ABOUT = `${SITE}about`;
 execFileSync(process.execPath, [join(here, 'demo/publish.mjs'), site, 'https://example.com/unposted'], { stdio: ['ignore', 'ignore', 'inherit'] });
 execFileSync('cp', [join(here, 'node_modules/gsap/dist/gsap.min.js'), join(site, 'unposted/gsap.js')]);
+
+const posts = join(site, 'mine');
+cpSync(BAKERY, posts, { recursive: true });
+writeFileSync(join(posts, 'unposted.json'), JSON.stringify({ ...JSON.parse(readFileSync(join(BAKERY, 'unposted.json'))), hello: 'Tap these to see each one.', checks: false }));
+await write({ where: [posts], out: join(site, 'posts'), address: 'https://example.com/posts' });
 
 /* ---- Helpers that run in the page ---- */
 const IN = () => {
@@ -302,6 +308,28 @@ const CHECKS = {
     assert.deepEqual((await state(p)).a, 'tide');
     assert.ok(asked.every((x) => x.startsWith(`GET ${SITE}`)), `only the page's own files: ${asked}`);
     void ctx;
+  },
+
+  async 'the page as plain files: first words that go at a touch, no warnings, the same views, also without the \/ behind its folder'({ open }) {
+    const p = await open(`${SITE}../posts`, PHONE), asked = [];
+    p.on('request', (q) => asked.push(q.url()));
+    assert.match(await p.evaluate(() => document.baseURI), /\/posts\/page-[0-9a-f]{8}\/$/);
+    await p.waitForFunction(() => !document.getElementById('says').hidden, null, { timeout: 6000 });
+    assert.equal(await p.textContent('#says'), 'Tap these to see each one.');
+    await p.tap('.thumb[data-id="seven"]');
+    await p.evaluate(() => rest());
+    assert.equal(await p.evaluate(() => document.getElementById('says').hidden), true);
+    assert.equal((await state(p)).a, 'seven');
+    await p.tap('#screens [data-s="story"]');
+    await p.evaluate(() => rest());
+    await p.tap('#open');
+    await wait(400);
+    assert.deepEqual(await p.evaluate(() => [!!document.querySelector('[data-act="marks"]'), document.getElementById('chip').hidden, unposted.finds.size]), [false, true, 0]);
+    assert.match(await p.evaluate(() => location.href), /\/posts#a=seven&s=story$/);
+    assert.ok(asked.every((u) => /^(blob|data):/.test(u) || u.includes('/posts/page-')), asked.join());
+    await p.reload();
+    await ready(p);
+    assert.deepEqual([(await state(p)).a, (await state(p)).screen], ['seven', 'story']);
   },
 
   /* ---- The page that explains it ---- */

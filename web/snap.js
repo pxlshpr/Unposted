@@ -1,6 +1,7 @@
 // A view as a picture: what stands on the stage, the devices with the posts in them, as one PNG. The browser draws it itself: the page goes with its
 // styles and its pictures into an SVG, and that onto a canvas. Nothing of it leaves the browser.
 
+import { edgeColour } from './bleed.js';
 import { seen } from './pixels.js';
 
 const NS = 'http://www.w3.org/2000/svg', MOST = 16e6;                                  // an iPhone has no canvas with more dots than that
@@ -107,20 +108,28 @@ function haze(c, x, y, w, h) {
   return t.toDataURL();
 }
 
+/** What lies behind the devices: a colour, or '' for nothing. `own` is the colour at the edge of the picture that is shown. */
+export function behind(views, ground) {
+  if (ground !== 'own') return ground === 'clear' ? '' : ground ?? '';
+  const p = seen(views[0].m.firstElementChild);
+  return p ? `rgb(${edgeColour(p, p.videoWidth || p.naturalWidth || p.width, p.videoHeight || p.naturalHeight || p.height)})` : '';
+}
+
 /** views: those on the stage. o: { dots: for each of a device's points, pad: the room around them in points, ground: a colour, or '' for none }. → a canvas, and `at`: what it covers of the page. */
 export async function snap(views, { dots = 3, pad = 40, ground = '' } = {}) {
   for (let n = 0; n < 12 && views.some((v) => v.body.going); n++) await wait(60);       // nothing is drawn on its way to somewhere
-  const at = views.map(({ body: { at: b } }) => ({ x: b.x - b.left, y: b.y - b.top, r: b.x + b.w + b.right, b: b.y + b.h + b.foot + (b.desk > 0.5 ? 92 * b.k : 0) })), points = views[0].body.at.w / views[0].layer.w, p = pad * points;
+  const stands = views.map((v) => ({ ...v.body.at }));                                   // as they stand now: everything goes by this, whatever the page does meanwhile
+  const at = stands.map((b) => ({ x: b.x - b.left, y: b.y - b.top, r: b.x + b.w + b.right, b: b.y + b.h + b.foot + (b.desk > 0.5 ? 92 * b.k : 0) })), points = stands[0].w / views[0].layer.w, p = pad * points;
   const x = Math.min(...at.map((a) => a.x)) - p, y = Math.min(...at.map((a) => a.y)) - p, w = Math.max(...at.map((a) => a.r)) + p - x, h = Math.max(...at.map((a) => a.b)) + p - y, k = Math.min(dots / points, Math.sqrt(MOST / (w * h)));
-  const all = document.createElement('div'), under = (g) => { for (const v of views) body(g, v.body.at); }, o = views[0].root.getBoundingClientRect();
+  const all = document.createElement('div'), under = (g) => { for (const b of stands) body(g, b); }, o = views[0].root.getBoundingClientRect();
   all.append(...views.map((v) => copy(v.root, k)));
   // The glass: what is under it is drawn first, by itself, and lies in it out of focus
-  const panes = views.flatMap((v) => [...v.root.querySelectorAll('.glass')]), glass = [...all.querySelectorAll('.glass')], one = 1 / points, frosted = (e) => !/^(none)?$/.test(getComputedStyle(e).backdropFilter ?? getComputedStyle(e).webkitBackdropFilter ?? '');
+  const panes = views.flatMap((v) => [...v.root.querySelectorAll('.glass')]), boxes = panes.map((e) => e.getBoundingClientRect()), glass = [...all.querySelectorAll('.glass')], one = 1 / points, frosted = (e) => !/^(none)?$/.test(getComputedStyle(e).backdropFilter ?? getComputedStyle(e).webkitBackdropFilter ?? '');
   if (panes.some(frosted)) {
     const bare = all.cloneNode(true);
     for (const e of bare.querySelectorAll('.tabs')) e.style.visibility = 'hidden';
     const c = await paint(bare, { x, y, k: one, W: Math.round(w * one), H: Math.round(h * one), under });
-    panes.forEach((e, i) => { const r = e.getBoundingClientRect(); if (r.width && frosted(e)) glass[i].style.background = `linear-gradient(var(--glass), var(--glass)), url(${haze(c, (r.left - o.left - x) * one, (r.top - o.top - y) * one, r.width * one, r.height * one)}) 0 0 / 100% 100%`; });
+    panes.forEach((e, i) => { const r = boxes[i]; if (r.width && frosted(e)) glass[i].style.background = `linear-gradient(var(--glass), var(--glass)), url(${haze(c, (r.left - o.left - x) * one, (r.top - o.top - y) * one, r.width * one, r.height * one)}) 0 0 / 100% 100%`; });
   }
   const c = await paint(all, { x, y, k, W: Math.round(w * k), H: Math.round(h * k), under: (g) => { if (ground) { g.fillStyle = ground; g.fillRect(x, y, w, h); } under(g); } });
   return Object.assign(c, { at: { x: o.left + x, y: o.top + y, w, h } });

@@ -32,7 +32,7 @@ const pack = (file, o = {}) => buildSync({ entryPoints: [file], write: false, mi
 
 /* ---- The scripts and the styles, each packed into one file with a name of its own; Flick by itself, for it is only needed for a film ---- */
 cpSync(web, parts, { recursive: true });
-writeFileSync(join(parts, 'app.js'), swap(`import * as own from './own.js';\n${text(join(web, 'app.js'))}`, "await (root.dataset.posts === 'own' ? import('./own.js') : import('./folder.js'))", 'own'));
+writeFileSync(join(parts, 'app.js'), swap(`import * as own from './own.js';\n${text(join(web, 'app.js'))}`, "await ({ own: () => import('./own.js'), written: () => import('./written.js') }[root.dataset.posts] ?? (() => import('./folder.js')))()", 'own'));
 const flick = pack(join(parts, 'flick.js'), { format: 'esm' }), flickName = put(`flick-${mark(flick)}.js`, flick);
 const script = (file, name) => {
   const js = pack(join(parts, file), { bundle: true, format: 'esm', external: ['./flick.js'] }).replaceAll('./flick.js', `./${flickName}`);
