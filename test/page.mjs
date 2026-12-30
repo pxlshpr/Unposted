@@ -324,16 +324,19 @@ const CHECKS = {
     if (engine !== 'chromium') return;
     await p.evaluate(() => { unposted.set({ a: 'tide' }); return rest(); });
     const chrome = await p.context().newCDPSession(p), does = (what, more) => chrome.send(`Input.synthesize${what}Gesture`, { x, y, gestureSourceType: 'touch', ...more }).then(now);
-    const was = await now();
-    let fed = was;
-    for (let i = 0; i < 8 && fed.feed < was.feed + 60; i++) { await p.bringToFront(); fed = await does('Scroll', { yDistance: -120, speed: 900, preventFling: true }); }       // Chrome's own scrolling waits for its next picture, and with other pages beside it that can be long
-    assert.ok(fed.feed > was.feed + 60 && !fed.close, `the feed scrolls: ${was.feed} and ${fed.feed}`);
+    // a finger given to it makes Chrome scroll on a Mac, and on Linux not even a plain page: then there is nothing to be seen here
+    const plain = await open('data:text/html,<body style="height:4000px">', { ...PHONE, vacant: true }), up = { x, y, yDistance: -120, speed: 900, preventFling: true, gestureSourceType: 'touch' };
+    await plain.context().newCDPSession(plain).then((c) => c.send('Input.synthesizeScrollGesture', up));
+    await wait(400);
+    const scrolls = (await plain.evaluate(() => scrollY)) > 60, was = await now(), fed = scrolls ? await does('Scroll', up) : was;
+    if (scrolls) assert.ok(fed.feed > was.feed + 60 && !fed.close, `the feed scrolls: ${was.feed} and ${fed.feed}`);
     const two = await does('Tap', { tapCount: 2, duration: 40 }), to = await does('Scroll', { xDistance: 50, yDistance: 60, speed: 900, preventFling: true });
     assert.deepEqual([two.z, two.page, to.z, to.page, to.feed], [2.4, 1, 2.4, 1, fed.feed]);
     assert.ok(to.x > two.x + 25 && to.y > two.y + 35, `it goes with the finger: ${JSON.stringify([two, to])}`);
     const back = await does('Tap', { tapCount: 2, duration: 40 }), wide = await does('Pinch', { scaleFactor: 2, relativeSpeed: 800 }), shut = await does('Pinch', { scaleFactor: 0.3, relativeSpeed: 800 });
     assert.deepEqual([back.close, wide.close, shut.close, back.page, wide.page, shut.page], [false, true, false, 1, 1, 1]);
     assert.equal((await does('Scroll', { xDistance: -170, speed: 900, preventFling: true })).a, 'seven', 'pushed aside, the next one');
+    return scrolls ? '' : 'this Chrome scrolls nothing by itself';
   },
 
   // A phone's browser makes its page as wide as what is in it, seen or not; then what is fixed to the screen's edge would stand beyond it.
