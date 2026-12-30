@@ -3,6 +3,7 @@
 //
 //   node test/page.mjs                  all of it, about a minute an engine
 //   node test/page.mjs webkit cold a_visitor   one engine, and only the checks whose names begin like this
+//   SLOW=6 node test/page.mjs chromium         as on a computer six times as slow (Chrome only)
 //
 // It needs playwright-core and its browsers (npx playwright-core install webkit chromium firefox). PLAYWRIGHT says where it is when it isn't here.
 import assert from 'node:assert/strict';
@@ -18,6 +19,7 @@ import { write } from '../lib/write.mjs';
 const pw = await import(process.env.PLAYWRIGHT ?? 'playwright-core').then((m) => m.default ?? m), here = fileURLToPath(new URL('..', import.meta.url)), BAKERY = join(here, 'examples/bakery');
 const words = process.argv.slice(2), ENGINES = ['webkit', 'chromium', 'firefox'], engines = ENGINES.filter((e) => !ENGINES.some((x) => words.includes(x)) || words.includes(e)), only = words.filter((w) => !ENGINES.includes(w)).map((w) => w.replaceAll('_', ' '));
 const PHONE = { viewport: { width: 402, height: 760 }, deviceScaleFactor: 2, hasTouch: true }, WIDE = { viewport: { width: 1300, height: 800 } }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const SLOW = Number(process.env.SLOW) || 1, LIMIT = 8000 * Math.max(SLOW, process.env.CI ? 4 : 1);           // how long anything may take: GitHub's computers are slow ones
 
 /* ---- What it is tried on: the tool with the bakery, and the same put into a website ---- */
 const tool = await serve({ where: [BAKERY] }), TOOL = `http://127.0.0.1:${tool.port}/`;
@@ -49,7 +51,7 @@ const IN = () => {
   window.rest = async (ms = 900) => { for (let t = 0, still = 0; t < ms * 4 && still < 4; t += 50) { await new Promise((r) => setTimeout(r, 50)); still = views() && !views().some((v) => v.body.going || v.pixels.on || v.layers.length > 1) ? still + 1 : 0; } };
   window.lies = () => views().filter((v) => !v.root.hidden).map((v) => { const a = v.body.at, s = document.getElementById('stage').getBoundingClientRect(); return { x: a.x - a.left, y: a.y - a.top, r: a.x + a.w + a.right, b: a.y + a.h + a.foot, W: s.width, H: s.height, layers: v.layers.length, dev: v.dev.id, k: a.w / v.layer.w }; });
 };
-const there = (p) => p.waitForFunction(() => (window.about || window.unposted?.list?.designs?.length) && document.querySelector('.slot .media, .slot .swipe'), null, { timeout: 15000 }), ready = (p) => there(p).then(() => p.evaluate(() => rest()));
+const there = (p) => p.waitForFunction(() => (window.about || window.unposted?.list?.designs?.length) && document.querySelector('.slot .media, .slot .swipe'), null, { timeout: LIMIT * 2 }), ready = (p) => there(p).then(() => p.evaluate(() => rest()));
 const state = (p) => p.evaluate(() => structuredClone(unposted.state));
 const png = (f) => { const b = readFileSync(f); assert.equal(b.toString('latin1', 1, 4), 'PNG'); return [b.readUInt32BE(16), b.readUInt32BE(20), b.length]; };
 
@@ -234,7 +236,14 @@ const CHECKS = {
   },
 
   async 'a view saved as a picture has everything in it'({ open }) {
-    const p = await open(`${TOOL}#a=tide&s=home`, { ...WIDE, acceptDownloads: true }), shoot = async () => { const [d] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => document.querySelector('[data-act="snap"]').click())]); return d; };
+    const p = await open(`${TOOL}#a=tide&s=home`, { ...WIDE, acceptDownloads: true }), button = () => p.evaluate(() => { const b = document.querySelector('[data-act="snap"]'); return [b.textContent, b.getAttribute('aria-busy')]; });
+    const shoot = async () => {
+      const [d, during] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => { const b = document.querySelector('[data-act="snap"]'); b.click(); return [b.textContent, b.getAttribute('aria-busy')]; })]);
+      assert.deepEqual(during, ['Making the picture…', 'true'], 'the button says that it is at work');
+      await p.waitForFunction(() => !document.querySelector('[aria-busy]'));
+      assert.deepEqual(await button(), ['Save this view', null]);
+      return d;
+    };
     const d = await shoot(), [w, h] = png(await d.path());
     assert.equal(d.suggestedFilename(), 'tide-home-iphone.png');
     assert.ok(w > 1300 && h > 2700, `${w} × ${h}`);
@@ -260,7 +269,7 @@ const CHECKS = {
 
   async 'what gets covered is found, and shown where it is'({ open }) {
     const p = await open(TOOL, PHONE);
-    await p.waitForFunction(() => !document.getElementById('chip').hidden, null, { timeout: 8000 });
+    await p.waitForFunction(() => !document.getElementById('chip').hidden, null, { timeout: LIMIT });
     const n = await p.evaluate(() => unposted.finds.get('tide').length);
     assert.ok(n >= 1);
     await p.tap('#open');
@@ -319,8 +328,11 @@ const CHECKS = {
     const files = ['tide-post.png', 'seven-post.png', 'tide-story.png'].map((f, i) => ({ name: ['menu-post.png', 'IMG_2041.PNG', 'menu-story.png'][i], mimeType: 'image/png', buffer: readFileSync(join(BAKERY, f)) }));
     p.on('request', (q) => { if (!/^(blob|data):|\/icon\.svg$/.test(q.url())) asked.push(`${q.method()} ${q.url()}`); });
     const [choose] = await Promise.all([p.waitForEvent('filechooser'), p.tap('.thumb.mine')]);
+    await p.evaluate(() => { const of = HTMLImageElement.prototype, quick = of.decode; of.decode = async function () { await new Promise((r) => { setTimeout(r, 700); }); return quick.call(this); }; window.__quick = () => { of.decode = quick; }; });
     await choose.setFiles([...files, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('no picture') }]);
-    await p.waitForFunction(() => unposted.list.yours, null, { timeout: 8000 });
+    await p.waitForFunction(() => /^Taking them in: 2 of 4$/.test(document.getElementById('toast').textContent) && document.getElementById('toast').classList.contains('up'));
+    await p.evaluate(() => __quick());
+    await p.waitForFunction(() => unposted.list.yours, null, { timeout: LIMIT });
     await p.evaluate(() => rest());
     assert.deepEqual(await said(), [['Menu', 'post 1', 'story 1'], ['Picture 2', 'post 1']]);
     assert.match(await p.textContent('#toast'), /notes\.txt/);
@@ -354,7 +366,7 @@ const CHECKS = {
     const p = await open(`${SITE}../posts`, PHONE), asked = [];
     p.on('request', (q) => asked.push(q.url()));
     assert.match(await p.evaluate(() => document.baseURI), /\/posts\/page-[0-9a-f]{8}\/$/);
-    await p.waitForFunction(() => !document.getElementById('says').hidden, null, { timeout: 6000 });
+    await p.waitForFunction(() => !document.getElementById('says').hidden, null, { timeout: LIMIT });
     assert.equal(await p.textContent('#says'), 'Tap these to see each one.');
     await p.tap('.thumb[data-id="seven"]');
     await p.evaluate(() => rest());
@@ -475,7 +487,8 @@ await Promise.all(engines.map(async (engine) => {
       const open = async (url, { gone, slow, vacant, ...o } = {}) => {
         const c = await b.newContext(engine === 'firefox' ? { ...o, isMobile: undefined } : o), p = await c.newPage();
         all.push(c);
-        p.setDefaultTimeout(8000);
+        p.setDefaultTimeout(LIMIT);
+        if (SLOW > 1 && engine === 'chromium') await (await c.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: SLOW });
         if (gone) await p.route('**/gsap.js', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
         if (slow) await p.route(slow, async (r) => { await wait(1300); await r.continue().catch(() => {}); });
         p.on('pageerror', (e) => bad.push(String(e)));

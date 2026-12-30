@@ -266,14 +266,14 @@ function panel() {
   <div class="opt"><span>Instagram in${dusk ? '<small>Something on this device darkens pages. Turn it off for this page to see Light as it is.</small>' : ''}</span>${seg('dark', [{ id: 'light', name: 'Light' }, { id: 'dark', name: 'Dark' }], dark() ? 'dark' : 'light')}</div>
   ${L.checks === false ? '' : row('marks', 'What gets covered', 'Marks where Instagram’s buttons and words stand on the picture', S.marks)}</section>
   <section data-is="snap"><h2>As a picture <span>${S.b && S.side === 'both' ? 'Both of them' : 'The view'}, as a PNG</span></h2>
-  <div class="two">${seg('ground', GROUNDS, ground)}</div><button class="go" data-act="snap">${icon('save')}Save this view</button></section>
+  <div class="two">${seg('ground', GROUNDS, ground)}</div>${maker('snap', 'Save this view')}</section>
   ${P.own ? yours(d) : ''}
   ${f.length ? `<section data-is="finds"><h2>To look at in “${safe(d.name)}”</h2><ul class="finds">${f.map((x, i) => `<li><button data-act="find" data-v="${i}"><span>${safe(x.says)}<small>${safe(x.at)}</small></span></button></li>`).join('')}</ul></section>` : ''}
   ${it && !film ? `<section data-is="bleed"><h2>Bleed <span>${safe(d.name)}, ${what}</span></h2><p class="quiet">Carries the picture’s own edge outward, so what is in it sits further in.</p>
   <div class="slide"><span class="pull" style="--at:${b.room * 4}%;--n:${b.room / 25}"><img src="ship.svg" alt=""><input type="range" min="0" max="25" step="1" value="${b.room}" aria-label="Room at the edge" data-act="room"></span><output>${b.room} %</output></div>
   <div class="two">${seg('how', HOWS, b.how)}<div class="lean" role="group" aria-label="Where it leans to">${[0, 50, 100].map((y) => [0, 50, 100].map((x) => `<button data-act="lean" data-v="${x}:${y}" class="${b.x === x && b.y === y ? 'on' : ''}" aria-label="${['Left', 'Middle', 'Right'][x / 50]}, ${['top', 'middle', 'foot'][y / 50]}"></button>`).join('')).join('')}</div></div>
   <div class="two">${seg('to', SHAPES.map((s) => ({ id: s.id, name: s.name })), b.to ?? '')}</div>
-  <button class="go" data-act="save">${icon('save')}Save this picture</button></section>` : ''}
+  ${maker('save', 'Save this picture')}</section>` : ''}
   ${L.pairs.length ? `<section data-is="pairs"><h2>Put side by side</h2><ul class="finds pairs">${L.pairs.map((p, i) => `<li><button data-act="pair" data-v="${i}"><span>${safe(find(p.a).name)} or ${safe(find(p.b).name)}?<small>${safe(p.why ?? '')}</small></span></button></li>`).join('')}</ul></section>` : ''}
   <section data-is="picks">${S.picks.length ? `<h2>Picked</h2><p>${S.picks.map((p) => safe(find(p).name)).join(', ')}</p><button class="go second" data-act="copy-picks">Copy my picks</button>` : ''}
   ${L.yours ? '' : '<button class="go second" data-act="copy-link">Copy a link to this view</button>'}</section>
@@ -282,6 +282,19 @@ function panel() {
   const rail = $('inside').querySelector('.devices'), on = rail.querySelector('.on');
   glide(rail, 'at-device', 'devices');
   if (on && (fresh || on.offsetLeft < rail.scrollLeft || on.offsetLeft + on.offsetWidth > rail.scrollLeft + rail.clientWidth)) rail.scrollTo({ left: on.offsetLeft - rail.clientWidth / 2 + 43, behavior: fresh || !moves() ? 'auto' : 'smooth' });
+}
+
+// A button that makes a file says so while it does: on an old phone that is a few seconds.
+let busy = '';
+const maker = (act, words) => `<button class="go" data-act="${act}"${busy === act ? ' aria-busy="true"' : ''}>${icon('save')}${busy === act ? 'Making the picture…' : words}</button>`;
+async function make(act, fn) {
+  if (busy) return;
+  busy = act;
+  panel();
+  await new Promise((r) => { requestAnimationFrame(() => setTimeout(r)); });                // seen before the work begins, which leaves no time for anything else
+  try { await fn(); } catch (e) { say(e.message); }
+  busy = '';
+  panel();
 }
 
 // What lies behind the device in a picture of it.
@@ -380,15 +393,9 @@ async function save() {
   give(all);
 }
 /** What stands on the stage, as a picture. */
-let shooting = false;
 async function shoot() {
-  if (shooting) return;
-  shooting = true;
-  try {
-    const { behind, snap } = await import('./snap.js'), views = pair.views.filter((v) => !v.root.hidden), c = await snap(views, { ground: behind(views, ground) });
-    give([new File([await blob(c)], `${[now(), S.side === 'both' && find(S.b)].filter(Boolean).map((d) => d.id).join('-')}-${S.screen}-${where().id}.png`, { type: 'image/png' })], c.at);
-  } catch (e) { say(e.message); }
-  shooting = false;
+  const { behind, snap } = await import('./snap.js'), views = pair.views.filter((v) => !v.root.hidden), c = await snap(views, { ground: behind(views, ground) });
+  give([new File([await blob(c)], `${[now(), S.side === 'both' && find(S.b)].filter(Boolean).map((d) => d.id).join('-')}-${S.screen}-${where().id}.png`, { type: 'image/png' })], c.at);
 }
 /** Files are handed over: into the downloads, or on a phone held up to be looked at first, and then to wherever the phone can send them. from: where on the page the picture comes from. */
 let gives = [];
@@ -423,7 +430,7 @@ async function copy(text, done) {
   say(done);
 }
 let sayAt;
-function say(s) { $('toast').textContent = s; $('toast').classList.add('up'); clearTimeout(sayAt); sayAt = setTimeout(() => $('toast').classList.remove('up'), Math.max(2400, s.length * 75)); }
+function say(s, ms = Math.max(2400, s.length * 75)) { $('toast').textContent = s; $('toast').classList.add('up'); clearTimeout(sayAt); sayAt = setTimeout(() => $('toast').classList.remove('up'), ms); }
 function pick() {
   const id = now().id, on = S.picks.includes(id);
   S.picks = on ? S.picks.filter((p) => p !== id) : [...S.picks, id];
@@ -436,7 +443,9 @@ function pick() {
 async function take(files) {
   if (!files.length) return;
   hush();
-  const { added, bad, brief } = await P.add(files);
+  let n = 0, long = false;
+  const on = setInterval(() => { long = true; say(files.length > 1 ? `Taking them in: ${n + 1} of ${files.length}` : 'Taking it in…', 6e4); }, 500);       // a big photo takes an old phone a second
+  const { added, bad, brief } = await P.add(files, () => { n = Math.min(n + 1, files.length - 1); }).finally(() => { clearInterval(on); if (long) $('toast').classList.remove('up'); });
   if (brief.length) say(`${brief.length > 1 ? `${brief.length} of them are` : `${brief[0]} is`} too large to keep: gone when this page is closed`);
   if (bad.length) say(bad.length === 1 ? `${bad[0].name} ${bad[0].why.one}` : new Set(bad.map((b) => b.why)).size === 1 ? `${bad.length} files ${bad[0].why.all}` : `${bad.length} files can’t be shown: ${bad.map((b) => b.name).join(', ')}`);
   if (!added.length) return;
@@ -473,7 +482,7 @@ for (const n of ['pointerdown', 'pointermove']) addEventListener(n, () => { if (
 
 const ACT = {
   on: (v) => set({ on: v }), frame: () => set({ frame: !S.frame }), chrome: () => set({ chrome: !S.chrome }), dark: (v) => set({ dark: v === 'dark' }), marks: () => set({ marks: !S.marks }),
-  how: (v) => { bleedBy({ how: v }); panel(); }, lean: (v) => { const [x, y] = v.split(':').map(Number); bleedBy({ x, y }); panel(); }, to: (v) => { bleedBy({ to: v }); panel(); }, save, ground: (v) => { ground = v; panel(); }, snap: shoot,
+  how: (v) => { bleedBy({ how: v }); panel(); }, lean: (v) => { const [x, y] = v.split(':').map(Number); bleedBy({ x, y }); panel(); }, to: (v) => { bleedBy({ to: v }); panel(); }, save: () => make('save', save), ground: (v) => { ground = v; panel(); }, snap: () => make('snap', shoot),
   find: (v) => { const f = finds.get(now().id)[v]; tuck(); set({ screen: f.screen, on: f.on, marks: true, chrome: true }); },
   pair: (v) => { const p = L.pairs[v]; tuck(); set({ a: p.a, b: p.b, side: innerWidth < 900 ? 'a' : 'both' }); },
   add: () => choosing('image/*,video/*', true, take), face: () => choosing('image/*', false, async ([f]) => { if (!f) return; await P.account({ picture: f }).catch(() => say('That picture can’t be shown in this browser')); await load(); }),

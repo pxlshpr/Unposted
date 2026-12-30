@@ -41,7 +41,7 @@ const keepSaid = async () => { const { picture: p, ...account } = said.account; 
 
 const urls = new Map();
 const url = (id, blob) => { if (!urls.has(id)) urls.set(id, URL.createObjectURL(blob)); return urls.get(id); };
-const forget = (id) => { URL.revokeObjectURL(urls.get(id)); urls.delete(id); };
+const forget = (id) => { const u = urls.get(id); urls.delete(id); if (u) setTimeout(() => URL.revokeObjectURL(u), 20000); };     // not at once: what shows it is still on its way out, and may ask for it again
 
 /* ---- What the page asks for ---- */
 export const src = (f) => (/^(blob:|data:|https?:)/.test(f.src) ? f.src : `demo/${f.src}`);
@@ -88,8 +88,8 @@ const film = (file) => new Promise((yes, no) => {
 const NEITHER = { one: 'is no picture or film', all: 'are no pictures or films' }, APPLES = { one: 'is of a kind that only Safari shows: save it as a JPEG first', all: 'are of a kind that only Safari shows: save them as JPEGs first' };
 const TORN = { one: 'can’t be opened: it may be damaged', all: 'can’t be opened: they may be damaged' }, FOREIGN = { one: 'is of a kind this browser can’t play: an MP4 (H.264) works everywhere', all: 'are of a kind this browser can’t play: an MP4 (H.264) works everywhere' };
 
-/** given: files, each maybe with a `path` of its own (from a folder that was dropped). → { added: ids of the designs, bad: [{ name, why }] for what this browser can't show, brief: names of what it can't keep for the next time } */
-export async function add(given) {
+/** given: files, each maybe with a `path` of its own (from a folder that was dropped). next(): one of them is done. → { added: ids of the designs, bad: [{ name, why }] for what this browser can't show, brief: names of what it can't keep for the next time } */
+export async function add(given, next = () => {}) {
   await ready;
   const bad = [], fresh = [], names = new Set(files.map((f) => f.path)), had = new Set(files.map((f) => f.id));
   let n = files.length, at = Date.now();
@@ -105,6 +105,7 @@ export async function add(given) {
       names.add(path);
       fresh.push({ id: `${(at += 1).toString(36)}${Math.random().toString(36).slice(2, 7)}`, path, film: isFilm, w: got.w, h: got.h, blob: got.blob, at });
     } catch (e) { bad.push({ name: file.name, why: isFilm ? (e?.code === 4 ? FOREIGN : TORN) : /\.(heic|heif)$/i.test(file.name) || /hei[cf]/.test(file.type) ? APPLES : TORN }); }
+    next();
   }
   files.push(...fresh);
   const brief = [];
