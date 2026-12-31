@@ -41,7 +41,7 @@ a.brand::after { content: ""; position: absolute; inset: -9px; }                
 #stage.near, #stage.near * { touch-action: none; }                                      /* looked at closely, every finger moves it about */
 #far { position: absolute; z-index: 5; left: 0; top: 0; animation: comes .24s .06s backwards; }
 @keyframes comes { from { opacity: 0; scale: .6; } }
-#far, #back, #fav { background: var(--ink); color: var(--ground); }
+#far, #back, #fav, #ear { background: var(--ink); color: var(--ground); }
 .slot { position: absolute; left: 0; top: 0; }
 .empty { position: absolute; inset: 0; padding: 30px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; color: var(--soft); }
 .empty .crew { width: 74px; height: 74px; margin-bottom: 12px; }
@@ -142,9 +142,12 @@ body.full .ab button[data-side] { min-width: 44px; }
 #back, #fav { position: fixed; z-index: 9; bottom: calc(12px + var(--foot-room)); }
 #back { right: 12px; }
 #fav { left: 12px; }
+#ear { position: absolute; z-index: 6; right: 12px; bottom: 12px; }                            /* the sound of a film: in the stage's corner, and over what else stands there */
+#stage.near #ear, .full #ear { bottom: 64px; }
+.full #ear { position: fixed; z-index: 9; bottom: calc(64px + var(--foot-room)); }
 #fav[aria-pressed="true"] { color: var(--gold); }
-.full #back, .full #fav, .full .ab { transition: opacity .4s; }
-.full.hushed :is(#back, #fav):not(:focus-visible), .full.hushed .ab { opacity: 0; pointer-events: none; }
+.full #back, .full #fav, .full #ear, .full .ab { transition: opacity .4s; }
+.full.hushed :is(#back, #fav, #ear):not(:focus-visible), .full.hushed .ab { opacity: 0; pointer-events: none; }
 
 /* ---- A wide window: the posts down the left, the settings always there on the right ---- */
 @media (min-width: 900px) {

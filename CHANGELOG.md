@@ -1,5 +1,9 @@
 # Changelog
 
+## Next
+
+- **Films can be heard.** A speaker in the corner turns a film's sound on (V on a keyboard), also with the whole screen, and it stays on for the next one.
+
 ## 0.4.0
 
 - **Posts to swipe through feel like Instagram's.** One picture a swipe, however hard; the count that comes and goes; its dots, for ten pictures and more; arrows, keys and a pull of the mouse on a computer. Every picture is there before you are. The address says which one is seen (`i=4`), and it stays when anything else changes.

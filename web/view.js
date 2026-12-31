@@ -126,7 +126,7 @@ function media(f, by) {
     };
     const e = !f.files.length ? el('span', 'media none', 'No picture for this one') : f.files.length > 1 ? Object.assign(el('div', 'swipe'), { many: f.files.length }) : f.files[0].film ? document.createElement('flick-video') : one(f.files[0], 0);
     if (f.files.length > 1) e.append(...f.files.map(one));
-    if (f.files[0]?.film) { for (const a of ['fill', 'loop', 'muted', 'autoplay']) e.setAttribute(a, ''); e.setAttribute('src', f.files[0].src); e.classList.add('media'); }
+    if (f.files[0]?.film) { for (const a of ['fill', 'loop', 'autoplay', ...(aloud ? [] : ['muted'])]) e.setAttribute(a, ''); e.setAttribute('src', f.files[0].src); e.classList.add('media'); }
     m = { el: e };
   }
   if (by) m.by = by;
@@ -135,6 +135,11 @@ function media(f, by) {
   const s = slides.several(m.el), e = s ? s.children[at] : m.el, i = e.of ?? (e.tagName === 'IMG' ? e : null);
   return Object.assign(m, { now: !i || !!i.there, ready: i ? sees(i) : Promise.resolve() });
 }
+/** Films with their sound, or without, which is how they begin: a browser lets none be heard before a tap. It holds for the next one too. */
+let aloud = false;
+export function hear(on) { aloud = on; for (const { el } of kept.values()) if (el.localName === 'flick-video') el.muted = !on; }
+// One that begins by itself begins silently, whatever it was told: it is told again as it sets off.
+document.addEventListener('play', ({ target: f }) => { if (aloud && f.localName === 'flick-video' && f.muted) f.muted = false; }, true);
 /** Fetches a picture before it is needed. all: of a post of several every one, the nearest to the one that is seen first, so that none is blank when a thumb gets there. A film fetches itself when it is seen. */
 export async function ahead(f, all = false) {
   if (!f?.files.length || f.files[0].film) return;

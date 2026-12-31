@@ -13,14 +13,14 @@ import { counted, edge, remarks, seam } from './seams.js';
 import * as slides from './slides.js';
 import { Stage } from './stage.js';
 import { format, parse } from './state.js';
-import { ahead, covered, still } from './view.js';
+import { ahead, covered, hear, still } from './view.js';
 
 const $ = (id) => document.getElementById(id), root = document.documentElement, TITLE = document.title;
 const P = await ({ own: () => import('./own.js'), written: () => import('./written.js') }[root.dataset.posts] ?? (() => import('./folder.js')))(), { src } = P;      // where the posts come from
 for (const [id, name] of [['compare', 'compare'], ['open', 'settings'], ['shut', 'close'], ['full', 'full'], ['star', 'star'], ['back', 'close'], ['far', 'close'], ['put', 'close'], ['prev', 'before'], ['next', 'after']]) $(id).innerHTML = icon(name);
 $('brand').innerHTML = `${crew('#38BDF8')}<b>Unposted</b>`;
 
-let L = { designs: [], pairs: [], account: {}, counts: {} }, S = parse(location.hash), dusk = false, first = true;
+let L = { designs: [], pairs: [], account: {}, counts: {} }, S = parse(location.hash), dusk = false, first = true, eared = '', peek;
 const finds = new Map(), lights = new Map();
 const pair = new Stage($('a'), $('b'), (view, side, s, how) => { const now = S; S = s; show(view, find(S[side]), S.w, how, side); S = now; });
 
@@ -172,6 +172,7 @@ function draw(how = {}) {
   const w = where(), both = !!S.b && S.side === 'both', st = $('stage'), stood = st.getBoundingClientRect();
   document.body.classList.toggle('full', S.full);
   $('back').hidden = !S.full;
+  looking();
   $('empty').hidden = !!L.designs.length;
   document.body.classList.toggle('vacant', !L.designs.length);
   document.body.classList.toggle('unseen', L.checks === false);
@@ -743,6 +744,19 @@ const aorb = (e) => { const s = e.target.closest('[data-side]')?.dataset.side; i
 $('ab').addEventListener('pointerdown', (e) => { if (!e.button) aorb(e); });
 $('ab').addEventListener('click', (e) => { if (e.target.closest('#joined')) join(); else if (!e.detail) aorb(e); });            // no detail: from the keys
 $('fav').addEventListener('click', pick);
+// The sound of a film: a button of ours, since Instagram's own screens have none on the picture. It is there when the film that is seen has any.
+function film() { return [...$('stage').querySelectorAll('.slot:not([hidden]) flick-video')].find((f) => !f.closest('.under')); }
+function ear() {
+  const f = film(), v = f?.shadowRoot?.querySelector('video'), has = !!v && v.readyState > 0 && (v.audioTracks ? v.audioTracks.length : v.mozHasAudio ?? v.webkitAudioDecodedByteCount) !== 0 && v.mozHasAudio !== false, on = has && !f.muted, sig = `${has}${on}`;
+  if (sig === eared) return;
+  eared = sig;
+  Object.assign($('ear'), { hidden: !has, innerHTML: icon(on ? 'sound' : 'silent'), title: on ? 'Sound off (V)' : 'Sound on (V)', ariaPressed: on });
+}
+/** Whether a film has any sound is known a moment after it sets off, and nobody says when: it is looked at a few times. */
+function looking(more = 12) { peek?.(); peek = null; ear(); if (more && $('ear').hidden && film()) peek = after(0.3, () => looking(more - 1)); }
+function listen() { const f = film(), on = f?.muted; if ($('ear').hidden) return; hear(on); if (on && f.paused) f.play(); ear(); }
+$('ear').addEventListener('click', listen);
+for (const e of ['play', 'playing', 'volumechange']) $('stage').addEventListener(e, () => looking(), true);
 $('by').addEventListener('click', (e) => { const n = Number(e.target.closest('[data-n]')?.dataset.n); if (n) set({ [side()]: beside(n).id }, true, { way: [n, 0] }); });
 $('chip').addEventListener('click', () => { const f = finds.get(now().id); if (f.length === 1) ACT.find(0); else up(true); });
 $('star').addEventListener('click', pick);
@@ -797,6 +811,7 @@ const hands = hand(stage, pair, {
 pair.seen = () => {
   const { close, views } = pair, p = views.filter((v) => !v.root.hidden && v.pane).map((v) => v.pane).sort((a, b) => a.y - b.y || a.x - b.x).at(-1);
   stage.classList.toggle('near', close);
+  ear();
   $('far').hidden = !close || S.full;
   if (close && !knows) {
     told = knows = true;
@@ -853,6 +868,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'd') set({ dark: !dark() });
   else if (k === 'm' && L.checks !== false) ACT.marks();
   else if (k === 's') pick();
+  else if (k === 'v') listen();
   else if (k === 'z') { const { x, y, w, h } = pair.one.pane; hands.closer([x + w / 2, y + h / 2]); }
   else if (k === 'escape') back();
   else if (all[Number(k) - 1]) set({ screen: all[Number(k) - 1].id });

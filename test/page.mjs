@@ -875,6 +875,35 @@ const CHECKS = {
     assert.ok(same && !paused && b !== a, `${a} → ${b}, ${paused ? 'paused' : 'going'}, ${same ? 'the same' : 'another one'}`);
   },
 
+  async 'the sound of a film: a tap turns it on, it holds for the next one, and a silent film has no button'({ open, plays }) {
+    if (!plays) return 'this one has no H.264';
+    const dir = mkdtempSync(join(tmpdir(), 'unposted-hum-')), hum = join(here, 'test/hum-reel.mp4');
+    for (const [from, to] of [[hum, 'hum-reel.mp4'], [hum, 'tone-reel.mp4'], [join(BAKERY, 'waves-reel.mp4'), 'waves-reel.mp4'], [join(BAKERY, 'tide-post.png'), 'tide-post.png']]) cpSync(from, join(dir, to));
+    const mine = await serve({ where: [dir] });
+    try {
+      const p = await open(`http://127.0.0.1:${mine.port}/#a=hum&s=reel`, PHONE), LIMITED = { timeout: LIMIT };
+      const stands = (id, muted, there) => p.waitForFunction(([id, muted, there]) => {
+        const f = [...document.querySelectorAll('#a flick-video')].find((f) => !f.closest('.under')), v = f?.shadowRoot.querySelector('video');
+        return unposted.state.a === id && v && !v.paused && v.currentTime > 0.2 && v.muted === muted && document.getElementById('ear').hidden === !there && (!there || document.getElementById('ear').ariaPressed === `${!muted}`);
+      }, [id, muted, there], LIMITED);
+      await stands('hum', true, true);
+      await p.tap('#ear');
+      await stands('hum', false, true);
+      await p.evaluate(() => unposted.set({ a: 'tone' }));
+      await stands('tone', false, true);
+      await p.evaluate(() => unposted.set({ a: 'waves' }));
+      await stands('waves', false, false);
+      await p.evaluate(() => unposted.set({ a: 'tide', screen: 'home' }));
+      await p.waitForFunction(() => document.getElementById('ear').hidden, null, LIMITED);
+      await p.evaluate(() => unposted.set({ a: 'hum', screen: 'reel', full: true }));
+      await stands('hum', false, true);
+      await p.tap('#ear');
+      await stands('hum', true, true);
+      await p.keyboard.press('v');
+      await stands('hum', false, true);
+    } finally { mine.close(); rmSync(dir, { recursive: true, force: true }); }
+  },
+
   async 'a visitor’s own pictures: in, named, kept, one to swipe, out again; and nothing is sent'({ open }) {
     const p = await open(SITE, { ...PHONE, acceptDownloads: true }), asked = [], said = () => p.evaluate(() => unposted.list.designs.map((d) => [d.name, ...['post', 'story', 'reel'].filter((k) => d[k]).map((k) => `${k} ${d[k].files.length}`)]));
     assert.deepEqual(await p.evaluate(() => [unposted.list.demo, document.title]), [true, 'Unposted: see it before you post it']);

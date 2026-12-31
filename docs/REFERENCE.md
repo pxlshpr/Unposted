@@ -164,8 +164,11 @@ The page's address always holds what is seen. Send it, and it opens like that. A
 | 1 to 8 | the tabs, one after the other: feed, opened, story, grid, reel, strip, sheet, what isn't for Instagram. Only those that there is something for |
 | F, I, D, M | the device, Instagram's screen, dark, marks |
 | S | pick this one |
+| V | the sound of a film, on and off |
 | Z | closer, and all of it again |
 | Esc | one step back: from closer, from the whole screen |
+
+**A film's sound.** A film begins without it: no browser lets a page be heard before somebody has tapped. The speaker in the corner turns it on, and it stays on for the next film. It isn't there for a film that has none.
 
 On a phone, swipe the picture for the next design and tap it to go from A to B. The corner button fills the phone's own screen with Instagram's.
 
